@@ -34,7 +34,7 @@ jobs:
           docker compose `
             -f docker-compose-remote.yml `
             -p $project `
-            up -d --build
+            up -d --build --wait --wait-timeout 180
 
           if ($LASTEXITCODE -ne 0) {
             throw "Nie udalo sie uruchomic uslug Docker."
