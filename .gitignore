@@ -1,0 +1,8 @@
+﻿.idea/
+**/__pycache__/
+*.pyc
+*.bak
+*.dump
+scripts/fix_*.py
+
+outputs/
