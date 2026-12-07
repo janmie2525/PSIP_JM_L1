@@ -20,6 +20,7 @@ import tempfile
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog, simpledialog
 from typing import Optional
+# Ten blok wczytuje narzędzia potrzebne do tworzenia okien i przycisków.
 
 import psycopg2
 from psycopg2 import sql
@@ -28,12 +29,13 @@ from shapely.geometry import Polygon, MultiPolygon, LineString, MultiLineString
 from shapely.geometry import Point, MultiPoint, GeometryCollection, shape
 from shapely.geometry.polygon import orient
 from shapely.ops import transform
+# Ten blok wczytuje narzędzia do obsługi punktów, linii i obszarów mapy.
 
 import matplotlib
 matplotlib.use("TkAgg")
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
-
+# Ten blok wykonuje tę część przygotowania programu.
 
 DB_DEFAULTS = {
     "host": "localhost",
@@ -42,14 +44,16 @@ DB_DEFAULTS = {
     "user": "psip",
     "password": "psip",
 }
+# Ten blok ustawia adres i dane logowania do bazy tej kopii projektu.
 
 MAX_FEATURES = 50000
+# Ten blok ustawia największą liczbę obiektów pobieranych naraz do podglądu.
 
 IOP_RED = (215, 48, 39)
 IOP_WHITE = (255, 255, 255)
 IOP_GREEN = (26, 152, 80)
 IOP_MISSING_COLOR = "#bdbdbd"
-
+# Ten blok ustawia kolory, z których powstaje legenda IOP.
 
 THEMES = {
     "dark": {
@@ -67,13 +71,14 @@ THEMES = {
         "map": "#fafbfd", "grid": "#b3bdc8", "error": "#a32020",
     },
 }
-
+# Ten blok ustawia palety kolorów dla jasnego i ciemnego wyglądu.
 
 class PSIPToolbar(NavigationToolbar2Tk):
     toolitems = tuple(
         item for item in NavigationToolbar2Tk.toolitems
         if item[0] not in ("Zoom", "Subplots")
     )
+    # Ten blok przygotowuje toolitems do dalszej pracy.
 
     def __init__(self, canvas, window, app, **kwargs):
         self.app = app
@@ -83,6 +88,7 @@ class PSIPToolbar(NavigationToolbar2Tk):
         options = {"before": save_button} if save_button is not None else {}
         self.full_extent_button.pack(side=tk.LEFT, padx=3, pady=3, **options)
         self.apply_theme(app.palette)
+        # Ten blok przygotowuje obiekt i jego początkowy stan.
 
     def apply_theme(self, palette):
         self.BAR = palette["panel"]
@@ -96,8 +102,8 @@ class PSIPToolbar(NavigationToolbar2Tk):
             bd=0,
             highlightthickness=0
         )
+        # Ten blok przestawia kolory paska narzędzi na wybraną paletę.
 
-        # Tło wszystkich elementów paska
         for child in self.winfo_children():
             if isinstance(child, tk.Frame):
                 child.configure(
@@ -105,8 +111,8 @@ class PSIPToolbar(NavigationToolbar2Tk):
                     bd=0,
                     highlightthickness=0
                 )
+        # Ten blok przestawia kolory paska narzędzi na wybraną paletę dla kolejnych elementów.
 
-        # Ikony standardowych przycisków
         icons = {
             "Home": "⌂",
             "Back": "‹",
@@ -114,27 +120,33 @@ class PSIPToolbar(NavigationToolbar2Tk):
             "Pan": "✥",
             "Save": "▣"
         }
+        # Ten blok przestawia kolory paska narzędzi na wybraną paletę.
 
         for name, symbol in icons.items():
             button = self._buttons.get(name)
+            # Ten blok przestawia kolory paska narzędzi na wybraną paletę.
 
             if button is None:
                 continue
+            # Ten blok wykonuje tę część tylko wtedy, gdy button is None.
 
             if name == "Save":
                 from PIL import Image, ImageDraw, ImageTk
+                # Ten blok wczytuje biblioteki potrzebne w dalszej części pliku.
 
                 save_image = Image.new(
                     "RGBA", (48, 48), (0, 0, 0, 0)
                 )
                 draw = ImageDraw.Draw(save_image)
                 color = self.TEXT
+                # Ten blok przestawia kolory paska narzędzi na wybraną paletę.
 
                 draw.line([(13, 15), (13, 5), (35, 5), (35, 15)], fill=color, width=3)
                 draw.rounded_rectangle((5, 15, 43, 35), radius=4, outline=color, width=3)
                 draw.rectangle((13, 28, 35, 43), fill=(0, 0, 0, 0), outline=color, width=3)
                 draw.line([(18, 35), (30, 35)], fill=color, width=2)
                 draw.ellipse((34, 20, 38, 24), fill=color)
+                # Ten blok przestawia kolory paska narzędzi na wybraną paletę.
 
                 self._save_icon = ImageTk.PhotoImage(
                     save_image.resize(
@@ -142,6 +154,7 @@ class PSIPToolbar(NavigationToolbar2Tk):
                         Image.Resampling.LANCZOS
                     )
                 )
+                # Ten blok przestawia kolory paska narzędzi na wybraną paletę.
 
                 button.configure(
                     image=self._save_icon,
@@ -159,10 +172,13 @@ class PSIPToolbar(NavigationToolbar2Tk):
                     padx=2,
                     pady=2
                 )
+                # Ten blok przestawia kolory paska narzędzi na wybraną paletę.
             else:
                 self._style_button(button, symbol)
+                # Ten blok przestawia kolory paska narzędzi na wybraną paletę.
 
         self._style_button(self.full_extent_button, "⛶", accent=True)
+        # Ten blok przestawia kolory paska narzędzi na wybraną paletę.
 
     def _style_button(self, button, symbol, accent=False):
         button.configure(
@@ -184,9 +200,11 @@ class PSIPToolbar(NavigationToolbar2Tk):
             pady=4,
             cursor="hand2"
         )
+        # Ten blok nadaje przyciskowi ikonę, rozmiar i kolory.
 
     def zoom_full_extent(self):
         self.app.zoom_to_full_extent()
+        # Ten blok wywołuje dopasowanie widoku do warstw.
 
 @dataclass
 class LayerInfo:
@@ -197,11 +215,12 @@ class LayerInfo:
     geom_type: str
     has_resolution: bool
     has_iop: bool
+    # Ten blok przygotowuje has_iop do dalszej pracy.
 
     @property
     def full_name(self):
         return f"{self.schema}.{self.table}"
-
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
 @dataclass
 class MapLayer:
@@ -213,44 +232,55 @@ class MapLayer:
     feature_colors: Optional[list] = None
     iop_min: Optional[float] = None
     iop_max: Optional[float] = None
+    # Ten blok przygotowuje iop_max do dalszej pracy.
 
     iop_values: Optional[list] = None
     source_path: Optional[Path] = None
     editable_points: bool = False
     attribute_types: Optional[dict] = None
     attribute_rows: Optional[list] = None
+    # Ten blok przygotowuje attribute_rows do dalszej pracy.
 
     @property
     def display_name(self):
         suffix = f" | H3 {self.resolution}" if self.resolution else ""
         name = self.info.table if self.editable_points else self.info.full_name
+        # Ten blok buduje nazwę warstwy widoczną w drzewie wraz z liczbą obiektów.
         if self.source_path and not self.editable_points:
             name = self.source_path.stem
+        # Ten blok wykonuje tę część tylko wtedy, gdy self.source_path and (not self.editable_points).
         return f"{name}{suffix} ({len(self.geometries)} ob.)"
-
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
 class PSIPGISApp:
     def __init__(self, root, on_logout=None):
         self.root = root
         self.on_logout = on_logout
+        # Ten blok przygotowuje obiekt i jego początkowy stan.
 
         self._theme_path = settings_directory() / "theme.txt"
+        # Ten blok przygotowuje obiekt i jego początkowy stan.
         try:
             theme = self._theme_path.read_text(encoding="utf-8").strip()
         except (OSError, UnicodeError):
             theme = "dark"
+        # Ten blok próbuje wykonać operację, a w razie błędu obsługuje problem w części except.
         self.theme_var = tk.StringVar(master=root, value=theme if theme in THEMES else "dark")
         self.palette = THEMES[self.theme_var.get()]
         self.style = ttk.Style(root)
+        # Ten blok ustawia palety kolorów dla jasnego i ciemnego wyglądu.
         try:
             self.style.theme_use("clam")
         except tk.TclError:
             pass
+        # Ten blok próbuje wykonać operację, a w razie błędu obsługuje problem w części except.
         self._configure_theme()
+        # Ten blok przygotowuje obiekt i jego początkowy stan.
 
         self.root.title("PSIP GIS \u2014 mened\u017cer danych przestrzennych")
         self.root.geometry("1280x800")
         self.root.minsize(900, 600)
+        # Ten blok przygotowuje obiekt i jego początkowy stan.
 
         self.db_config = DB_DEFAULTS.copy()
         self.layers = []
@@ -258,11 +288,13 @@ class PSIPGISApp:
         self._point_target = None
         self.layer_infos = []
         self._building_layer_list = False
+        # Ten blok ustawia adres i dane logowania do bazy tej kopii projektu.
 
         self._build_menu()
         self._build_layout()
         self._set_status("Gotowy. \u0141\u0105czenie z baz\u0105 PostGIS...")
         self.root.after(250, self.connect_and_load_defaults)
+        # Ten blok przygotowuje obiekt i jego początkowy stan.
 
     def _configure_theme(self):
         palette = self.palette
@@ -333,6 +365,7 @@ class PSIPGISApp:
         self.root.option_add("*Listbox.foreground", text_color)
         self.root.option_add("*Listbox.selectBackground", palette["selected"])
         self.root.option_add("*Listbox.selectForeground", "#ffffff")
+        # Ten blok ustawia kolory przycisków, pól i pozostałych elementów okna.
 
     def _change_theme(self):
         self.palette = THEMES[self.theme_var.get()]
@@ -341,11 +374,13 @@ class PSIPGISApp:
         self.layer_list.tag_configure("legend", foreground=self.palette["muted"])
         self.figure.set_facecolor(self.palette["map"])
         self.draw_map()
+        # Ten blok ustawia palety kolorów dla jasnego i ciemnego wyglądu.
         try:
             self._theme_path.parent.mkdir(parents=True, exist_ok=True)
             self._theme_path.write_text(self.theme_var.get(), encoding="utf-8")
         except OSError:
             self._set_status("Zmieniono motyw. Nie udało się zapisać ustawienia.")
+        # Ten blok próbuje wykonać operację, a w razie błędu obsługuje problem w części except.
 
     def _build_menu(self):
         menu = tk.Menu(self.root)
@@ -353,6 +388,7 @@ class PSIPGISApp:
         database_menu.add_command(label="Po\u0142\u0105czenie z baz\u0105...", command=self.connection_dialog)
         database_menu.add_command(label="Odśwież listę danych", command=self.refresh_layer_catalog)
         menu.add_cascade(label="Baza danych", menu=database_menu)
+        # Ten blok dodaje opcję „Połączenie z bazą...” i ustawia, co ma się stać po kliknięciu; dodaje opcję „Odśwież listę danych” i ustawia, co ma się stać po kliknięciu.
 
         layer_menu = tk.Menu(menu, tearoff=False)
         sources = tk.Menu(layer_menu, tearoff=False)
@@ -360,23 +396,30 @@ class PSIPGISApp:
         layer_menu.add_cascade(label="Dodaj warstwę", menu=sources)
         layer_menu.add_command(label="Usuń zaznaczoną warstwę", command=self.remove_selected_layer)
         menu.add_cascade(label="Warstwy", menu=layer_menu)
+        # Ten blok dodaje opcję „Dodaj warstwę”; dodaje opcję „Usuń zaznaczoną warstwę” i ustawia, co ma się stać po kliknięciu.
 
         view_menu = tk.Menu(menu, tearoff=False)
         themes = tk.Menu(view_menu, tearoff=False)
+        # Ten blok tworzy rozwijane menu.
         for value, label in (("light", "Jasny"), ("dark", "Ciemny")):
             themes.add_radiobutton(label=label, value=value, variable=self.theme_var, command=self._change_theme)
+        # Ten blok tworzy menu główne i wiąże jego polecenia z funkcjami dla kolejnych elementów.
         view_menu.add_cascade(label="Motyw", menu=themes)
         menu.add_cascade(label="Widok", menu=view_menu)
+        # Ten blok dodaje opcję „Motyw”; dodaje opcję „Widok”.
 
         help_menu = tk.Menu(menu, tearoff=False)
         help_menu.add_command(label="O programie", command=self.about)
         menu.add_cascade(label="Pomoc", menu=help_menu)
+        # Ten blok dodaje opcję „O programie” i ustawia, co ma się stać po kliknięciu; dodaje opcję „Pomoc”.
         if self.on_logout is not None:
             account_menu = tk.Menu(menu, tearoff=False)
             account_menu.add_command(label="Wyloguj", command=self._logout)
             menu.add_cascade(label="Konto", menu=account_menu)
+        # Ten blok dodaje opcję „Wyloguj” i ustawia, co ma się stać po kliknięciu.
 
         self.root.config(menu=menu)
+        # Ten blok tworzy menu główne i wiąże jego polecenia z funkcjami.
 
     def _logout(self):
         if any(layer.editable_points and layer.source_path is None and layer.geometries for layer in self.layers):
@@ -385,11 +428,14 @@ class PSIPGISApp:
                 parent=self.root,
             ):
                 return
+        # Ten blok wykonuje tę część tylko wtedy, gdy any((layer.editable_points and layer.source_path is None and layer.geometries for layer in self.layers)).
         self.on_logout()
+        # Ten blok kończy sesję po sprawdzeniu niezapisanych warstw punktowych.
 
     def _build_layout(self):
         top = ttk.Frame(self.root, padding=(8, 7))
         top.pack(side=tk.TOP, fill=tk.X)
+        # Ten blok układa przyciski, listę warstw i mapę w oknie.
 
         ttk.Label(top, text="PSIP GIS", font=("Segoe UI", 15, "bold")).pack(side=tk.LEFT, padx=(0, 18))
         add_layer = ttk.Menubutton(top, text="＋ Dodaj warstwę")
@@ -398,29 +444,40 @@ class PSIPGISApp:
         add_layer.configure(menu=sources)
         add_layer.pack(side=tk.LEFT, padx=3)
         ttk.Button(top, text="Połączenie", command=self.connection_dialog).pack(side=tk.LEFT, padx=3)
+        # Ten blok dodaje przycisk „Połączenie” i ustawia jego działanie.
         ttk.Button(top, text="Odśwież", command=self.refresh_layer_catalog).pack(side=tk.LEFT, padx=3)
+        # Ten blok dodaje przycisk „Odśwież” i ustawia jego działanie.
         ttk.Button(top, text="Usuń", command=self.remove_selected_layer).pack(side=tk.LEFT, padx=3)
+        # Ten blok dodaje przycisk „Usuń” i ustawia jego działanie.
         ttk.Separator(self.root, orient=tk.HORIZONTAL).pack(fill=tk.X)
+        # Ten blok wyświetla napis „PSIP GIS”; dodaje opcję „＋ Dodaj warstwę” i ustawia, co ma się stać po kliknięciu.
 
         body = ttk.Panedwindow(self.root, orient=tk.HORIZONTAL)
         body.pack(fill=tk.BOTH, expand=True, padx=8, pady=8)
+        # Ten blok układa przyciski, listę warstw i mapę w oknie.
 
         sidebar = ttk.Frame(body, padding=6, width=285)
         map_frame = ttk.Frame(body, padding=4)
         body.add(sidebar, weight=0)
         body.add(map_frame, weight=1)
+        # Ten blok układa przyciski, listę warstw i mapę w oknie.
 
         layer_header = ttk.Frame(sidebar)
         layer_header.pack(fill=tk.X, pady=(0, 6))
         ttk.Label(layer_header, text="Warstwy mapy", font=("Segoe UI", 11, "bold")).pack(side=tk.LEFT)
         ttk.Button(layer_header, text="↓", width=3, command=lambda: self.move_selected_layer(1)).pack(side=tk.RIGHT)
+        # Ten blok dodaje przycisk „↓” i ustawia jego działanie.
         ttk.Button(layer_header, text="↑", width=3, command=lambda: self.move_selected_layer(-1)).pack(side=tk.RIGHT, padx=(0, 3))
+        # Ten blok dodaje przycisk „↑” i ustawia jego działanie.
         ttk.Label(sidebar, text="Dwuklik: pokaż/ukryj warstwę", style="Hint.TLabel").pack(anchor=tk.W, pady=(0, 5))
+        # Ten blok wyświetla napis „Warstwy mapy”; dodaje opcję „↓” i ustawia, co ma się stać po kliknięciu.
 
         self.iop_color_scale = tk.StringVar(master=self.root, value="reference")
+        # Ten blok przygotowuje tekst, który okno będzie na bieżąco odświeżać.
 
         list_frame = ttk.Frame(sidebar)
         list_frame.pack(fill=tk.BOTH, expand=True)
+        # Ten blok umieszcza przygotowany panel w oknie.
 
         self.layer_list = ttk.Treeview(
             list_frame,
@@ -429,6 +486,7 @@ class PSIPGISApp:
             style="Treeview"
         )
         self.layer_list.column("#0", width=255, minwidth=180, stretch=True)
+        # Ten blok tworzy listę z wierszami do pokazywania warstw lub wyników.
 
         scroll = ttk.Scrollbar(
             list_frame,
@@ -438,6 +496,7 @@ class PSIPGISApp:
         self.layer_list.configure(yscrollcommand=scroll.set)
         self.layer_list.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         scroll.pack(side=tk.RIGHT, fill=tk.Y)
+        # Ten blok układa przyciski, listę warstw i mapę w oknie.
 
         self.layer_list.tag_configure("legend", foreground=self.palette["muted"])
         self.layer_list.bind(
@@ -446,35 +505,43 @@ class PSIPGISApp:
         self.layer_list.bind(
             "<Button-3>", self.show_layer_context_menu
         )
+        # Ten blok ustawia reakcję na kliknięcie albo naciśnięcie klawisza.
 
         self._layer_drag = None
         self.layer_list.bind("<ButtonPress-1>", self._start_layer_drag)
         self.layer_list.bind("<B1-Motion>", self._drag_layer)
         self.layer_list.bind("<ButtonRelease-1>", self._drop_layer)
+        # Ten blok ustawia reakcję na kliknięcie albo naciśnięcie klawisza.
 
         row = ttk.Frame(sidebar)
         row.pack(fill=tk.X, pady=(7, 0))
+        # Ten blok układa przyciski, listę warstw i mapę w oknie.
 
         ttk.Button(
             row, text="Pokaż/ukryj",
             command=self.toggle_selected_layer
         ).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 2))
+        # Ten blok dodaje przycisk „Pokaż/ukryj” i ustawia jego działanie.
 
         ttk.Button(
             row, text="Przybliż do",
             command=self.zoom_to_selected_layer
         ).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=2)
+        # Ten blok dodaje przycisk „Przybliż do” i ustawia jego działanie.
 
         ttk.Button(
             row, text="Usuń",
             command=self.remove_selected_layer
         ).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(2, 0))
+        # Ten blok dodaje przycisk „Usuń” i ustawia jego działanie.
 
         ttk.Button(
             sidebar, text="Szukaj po atrybucie", command=self.show_attribute_search
         ).pack(fill=tk.X, pady=(5, 0))
+        # Ten blok dodaje przycisk „Szukaj po atrybucie” i ustawia jego działanie.
 
         from matplotlib.backends._backend_tk import add_tooltip
+        # Ten blok wczytuje narzędzia do rysowania mapy w oknie aplikacji.
 
         map_header = ttk.Frame(map_frame)
         map_header.pack(fill=tk.X, pady=(0, 4))
@@ -485,6 +552,7 @@ class PSIPGISApp:
         )
         measure_button.pack(side=tk.RIGHT)
         add_tooltip(measure_button, "Pomiar odległości")
+        # Ten blok wyświetla napis „Widok mapy”; dodaje opcję „📏” i ustawia, co ma się stać po kliknięciu.
 
         self.figure = Figure(figsize=(8, 6), dpi=100, facecolor=self.palette["map"])
         self.ax = self.figure.add_subplot(111)
@@ -501,6 +569,7 @@ class PSIPGISApp:
         )
         self.canvas = FigureCanvasTkAgg(self.figure, master=map_frame)
         self.canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
+        # Ten blok wstawia rysunek mapy do okna aplikacji.
 
         toolbar_row = ttk.Frame(map_frame)
         toolbar_row.pack(side=tk.BOTTOM, fill=tk.X)
@@ -522,13 +591,16 @@ class PSIPGISApp:
         )
         lock_button.pack(side=tk.LEFT, padx=(4, 0))
         add_tooltip(lock_button, "Zablokuj skalę. Kółko zmienia powiększenie widoku.")
+        # Ten blok dodaje opcję „🔒”.
         try:
             from pyproj import Geod
         except ImportError:
             self._scale_geod = None
         else:
             self._scale_geod = Geod(ellps="WGS84")
+        # Ten blok próbuje wykonać operację, a w razie błędu obsługuje problem w części except.
         self.canvas.mpl_connect("draw_event", self._update_map_scale)
+        # Ten blok łączy ruchy i kliknięcia myszy z funkcjami mapy.
 
         self.toolbar = PSIPToolbar(
             self.canvas,
@@ -537,9 +609,12 @@ class PSIPGISApp:
             pack_toolbar=False
         )
         self.toolbar.update()
+        # Ten blok układa przyciski, listę warstw i mapę w oknie.
         if hasattr(self.toolbar, "_message_label"):
             self.toolbar._message_label.pack_forget()
+        # Ten blok wykonuje tę część tylko wtedy, gdy hasattr(self.toolbar, '_message_label').
         self.toolbar.pack(side=tk.LEFT, anchor=tk.W)
+        # Ten blok układa przyciski, listę warstw i mapę w oknie.
 
         self._measure_window = None
         self._measure_points = []
@@ -553,6 +628,7 @@ class PSIPGISApp:
         self.canvas.mpl_connect("axes_leave_event", self._on_measure_leave)
         self.canvas.get_tk_widget().bind("<Escape>", self._cancel_point_capture, add="+")
         self.canvas.get_tk_widget().bind("<Escape>", self._close_measurement, add="+")
+        # Ten blok łączy ruchy i kliknięcia myszy z funkcjami mapy.
 
         coord_box = ttk.LabelFrame(toolbar_row, text="Współrzędne kursora", padding=(5, 2))
         coord_box.pack(side=tk.LEFT, padx=(8, 0), pady=2)
@@ -562,16 +638,19 @@ class PSIPGISApp:
             font=("Segoe UI", 9), anchor=tk.CENTER
         )
         self.coord_label.pack()
+        # Ten blok przygotowuje tekst, który okno będzie na bieżąco odświeżać.
 
         self.canvas.mpl_connect("motion_notify_event", self._on_map_motion)
         self.canvas.mpl_connect("button_press_event", self._on_map_pan_press)
         self.canvas.mpl_connect("button_release_event", self._on_map_pan_release)
         self.canvas.mpl_connect("motion_notify_event", self._on_map_pan_motion)
         self.canvas.mpl_connect("scroll_event", self._on_map_scroll)
+        # Ten blok łączy ruchy i kliknięcia myszy z funkcjami mapy.
 
         self.status_var = tk.StringVar(value="Gotowy")
         status = ttk.Label(self.root, textvariable=self.status_var, relief=tk.SUNKEN, anchor=tk.W, padding=(8, 4))
         status.pack(side=tk.BOTTOM, fill=tk.X)
+        # Ten blok przygotowuje tekst, który okno będzie na bieżąco odświeżać.
 
     def _update_map_scale(self, event=None, nominal_scale=None):
         left, right = self.ax.get_xlim()
@@ -582,11 +661,13 @@ class PSIPGISApp:
         widget = self.canvas.get_tk_widget()
         label = "1:—"
         self._scale_denominator = None
+        # Ten blok sprawdza, jaka skala pasuje do tego, co teraz widać na mapie.
 
         if self._scale_geod is not None and renderer_width > 0 and abs(latitude) < 90:
             longitude = (left + right) / 2
             pixel_degrees = abs(right - left) / renderer_width
             sample_degrees = min(pixel_degrees, 1.0)
+            # Ten blok sprawdza, jaka skala pasuje do tego, co teraz widać na mapie.
             if sample_degrees > 0:
                 _, _, distance = self._scale_geod.inv(
                     longitude - sample_degrees / 2, latitude,
@@ -600,15 +681,20 @@ class PSIPGISApp:
                         self._scale_magnification = nominal_scale / denominator
                     displayed_scale = denominator * self._scale_magnification
                     label = f"1:{max(1, round(displayed_scale)):,}".replace(",", " ")
+            # Ten blok wykonuje tę część tylko wtedy, gdy sample_degrees > 0.
 
         self._scale_label = label
+        # Ten blok sprawdza, jaka skala pasuje do tego, co teraz widać na mapie.
         if self.root.focus_get() is not self.scale_field and label != self.scale_var.get():
             self.scale_var.set(label)
+        # Ten blok wykonuje tę część tylko wtedy, gdy self.root.focus_get() is not self.scale_field and label != self.scale_var.get().
 
     def _apply_map_scale(self, _event=None):
         raw = "".join(self.scale_var.get().split())
+        # Ten blok odczytuje wpisany mianownik skali i odpowiednio zmienia zasięg mapy.
         if raw.startswith("1:"):
             raw = raw[2:]
+        # Ten blok wykonuje tę część tylko wtedy, gdy raw.startswith('1:').
         try:
             target = int(raw)
             if not 1 <= target <= 1_000_000_000_000:
@@ -617,10 +703,12 @@ class PSIPGISApp:
             self._set_status("Wpisz skalę od 1:1 do 1:1 000 000 000 000, np. 1:25 000.")
             self.scale_field.selection_range(0, tk.END)
             return "break"
+        # Ten blok próbuje wykonać operację, a w razie błędu obsługuje problem w części except.
 
         if self._scale_denominator is None:
             self._set_status("Skala jest niedostępna dla obecnego widoku.")
             return "break"
+        # Ten blok sprawdza warunek „self._scale_denominator is None” i w razie potrzeby kończy tę czynność.
 
         x0, x1 = self.ax.get_xlim()
         y0, y1 = self.ax.get_ylim()
@@ -629,27 +717,36 @@ class PSIPGISApp:
         self._zoom_view(factor, (x0 + x1) / 2, (y0 + y1) / 2)
         self.canvas.get_tk_widget().focus_set()
         self._set_status(f"Ustawiono skalę 1:{target:,}.".replace(",", " "))
+        # Ten blok odczytuje wpisany mianownik skali i odpowiednio zmienia zasięg mapy.
         return "break"
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def _cancel_map_scale_edit(self, _event=None):
         self.scale_var.set(self._scale_label)
         self.canvas.get_tk_widget().focus_set()
+        # Ten blok przywraca ostatnią poprawną skalę.
         return "break"
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def _open_measurement(self):
         self._cancel_point_capture()
+        # Ten blok otwiera narzędzie pomiaru na elipsoidzie WGS 84.
         if self._measure_window is not None:
             self._measure_window.lift()
             return
+        # Ten blok sprawdza warunek „self._measure_window is not None” i w razie potrzeby kończy tę czynność.
         try:
             from pyproj import Geod
         except ImportError:
             messagebox.showerror("Pomiar odległości", "Zainstaluj pyproj, aby mierzyć odległości.", parent=self.root)
             return
+        # Ten blok próbuje wykonać operację, a w razie błędu obsługuje problem w części except.
 
         self._measure_geod = Geod(ellps="WGS84")
+        # Ten blok przygotowuje obliczanie odległości na powierzchni Ziemi.
         if self.toolbar.mode:
             self.toolbar.pan()
+        # Ten blok wykonuje tę część tylko wtedy, gdy self.toolbar.mode.
 
         window = tk.Toplevel(self.root)
         self._measure_window = window
@@ -671,44 +768,59 @@ class PSIPGISApp:
         buttons = ttk.Frame(frame)
         buttons.pack(fill=tk.X)
         ttk.Button(buttons, text="Nowy pomiar", command=self._reset_measurement).pack(side=tk.LEFT)
+        # Ten blok dodaje przycisk „Nowy pomiar” i ustawia jego działanie.
         ttk.Button(buttons, text="Zamknij", command=self._close_measurement).pack(side=tk.RIGHT)
+        # Ten blok dodaje przycisk „Zamknij” i ustawia jego działanie.
         window.protocol("WM_DELETE_WINDOW", self._close_measurement)
         window.bind("<Escape>", self._close_measurement)
         self._reset_measurement()
+        # Ten blok dodaje opcję „Nowy pomiar” i ustawia, co ma się stać po kliknięciu; dodaje opcję „Zamknij” i ustawia, co ma się stać po kliknięciu.
 
     def _close_measurement(self, _event=None):
         if self._measure_window is None:
             return
+        # Ten blok sprawdza warunek „self._measure_window is None” i w razie potrzeby kończy tę czynność.
         self._measure_window.destroy()
         self._measure_window = None
         self._reset_measurement()
+        # Ten blok zamyka pomiar i czyści jego grafikę.
 
     def _reset_measurement(self, _event=None):
         self._measure_points.clear()
         self._measure_segments.clear()
         self._measure_preview = None
         self._measure_active = self._measure_window is not None
+        # Ten blok zaczyna nowy pomiar, usuwając punkty poprzedniego.
         if self._measure_active:
             self._measure_table.delete(*self._measure_table.get_children())
             self._measure_status.configure(text="Lewy klik dodaje punkt. Prawy kończy pomiar.")
+        # Ten blok wykonuje tę część tylko wtedy, gdy self._measure_active.
         self._refresh_measurement()
+        # Ten blok zaczyna nowy pomiar, usuwając punkty poprzedniego.
 
     def _measurement_point(self, event):
         if event.inaxes is self.ax and event.xdata is not None and event.ydata is not None:
             if math.isfinite(event.xdata) and -90 <= event.ydata <= 90:
                 return (event.xdata, event.ydata)
+        # Ten blok wykonuje tę część tylko wtedy, gdy event.inaxes is self.ax and event.xdata is not None and (event.ydata is not None).
         return None
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def _segment_length(self, start, end):
         return self._measure_geod.inv(*start, *end)[2]
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def _on_measure_click(self, event):
         if not self._measure_active or self.toolbar.mode or event.button not in (1, 3):
             return
+        # Ten blok sprawdza warunek „not self._measure_active or self.toolbar.mode or event.button not in (1, 3)” i w razie potrzeby kończy tę czynność.
         point = self._measurement_point(event)
+        # Ten blok obsługuje dodanie punktu pomiaru lub zakończenie prawym przyciskiem.
         if point is None:
             return
+        # Ten blok sprawdza warunek „point is None” i w razie potrzeby kończy tę czynność.
         self.canvas.get_tk_widget().focus_set()
+        # Ten blok obsługuje dodanie punktu pomiaru lub zakończenie prawym przyciskiem.
         if event.button == 1:
             if self._measure_points:
                 length = self._segment_length(self._measure_points[-1], point)
@@ -719,8 +831,10 @@ class PSIPGISApp:
         elif self._measure_points:
             self._measure_active = False
             self._measure_status.configure(text="Pomiar zakończony. Esc czyści wynik.")
+        # Ten blok wykonuje tę część tylko wtedy, gdy event.button == 1.
         self._measure_preview = None
         self._refresh_measurement()
+        # Ten blok obsługuje dodanie punktu pomiaru lub zakończenie prawym przyciskiem.
 
     def _on_measure_motion(self, event):
         if self._measure_active and self._measure_points:
@@ -728,18 +842,22 @@ class PSIPGISApp:
             if point != self._measure_preview:
                 self._measure_preview = point
                 self._refresh_measurement()
+        # Ten blok wykonuje tę część tylko wtedy, gdy self._measure_active and self._measure_points.
 
     def _on_measure_leave(self, _event):
         if self._measure_preview is not None:
             self._measure_preview = None
             self._refresh_measurement()
+        # Ten blok wykonuje tę część tylko wtedy, gdy self._measure_preview is not None.
 
     @staticmethod
     def _format_measurement(value):
         return f"{value:,.2f}".replace(",", " ").replace(".", ",") + " m"
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def _refresh_measurement(self):
         self._draw_measurement()
+        # Ten blok aktualizuje linie i sumę długości.
         if self._measure_window is not None:
             total = math.fsum(self._measure_segments)
             label = f"Suma: {self._format_measurement(total)}"
@@ -747,7 +865,9 @@ class PSIPGISApp:
                 preview = self._segment_length(self._measure_points[-1], self._measure_preview)
                 label += f"  |  Podgląd: {self._format_measurement(preview)}"
             self._measure_total.configure(text=label)
+        # Ten blok wykonuje tę część tylko wtedy, gdy self._measure_window is not None.
         self.canvas.draw_idle()
+        # Ten blok aktualizuje linie i sumę długości.
 
     def _draw_measurement(self):
         if self._measure_lines is None:
@@ -758,69 +878,87 @@ class PSIPGISApp:
             preview, = self.ax.plot([], [], color="#ffd34d", linestyle="--",
                                     linewidth=1.5, zorder=float("inf"), scalex=False, scaley=False)
             self._measure_lines = (line, preview)
+        # Ten blok wykonuje tę część tylko wtedy, gdy self._measure_lines is None.
         line, preview = self._measure_lines
         line.set_data(*(zip(*self._measure_points) if self._measure_points else ([], [])))
+        # Ten blok rysuje odcinki pomiarowe nad warstwami.
         if self._measure_preview is None:
             preview.set_data([], [])
         else:
             preview.set_data(*zip(self._measure_points[-1], self._measure_preview))
+        # Ten blok wykonuje tę część tylko wtedy, gdy self._measure_preview is None.
 
     def _on_map_motion(self, event):
         if event.inaxes != self.ax or event.xdata is None or event.ydata is None:
             self.coord_var.set("D\u0142ugo\u015b\u0107: ---   Szeroko\u015b\u0107: ---")
             return
+        # Ten blok sprawdza warunek „event.inaxes != self.ax or event.xdata is None or event.ydata is None” i w razie potrzeby kończy tę czynność.
         self.coord_var.set(f"D\u0142ugo\u015b\u0107: {event.xdata:.6f}   Szeroko\u015b\u0107: {event.ydata:.6f}")
+        # Ten blok pokazuje długość i szerokość geograficzną kursora.
 
     def _on_map_pan_press(self, event):
-        # Przesuwanie tylko srodkowym przyciskiem myszy.
         if event.inaxes != self.ax or event.button != 2:
             return
+        # Ten blok sprawdza warunek „event.inaxes != self.ax or event.button != 2” i w razie potrzeby kończy tę czynność.
         if event.x is None or event.y is None:
             return
+        # Ten blok sprawdza warunek „event.x is None or event.y is None” i w razie potrzeby kończy tę czynność.
 
         x0, x1 = self.ax.get_xlim()
         y0, y1 = self.ax.get_ylim()
         self._pan_start = (event.x, event.y, x0, x1, y0, y1)
+        # Ten blok zapamiętuje początek przesuwania środkowym przyciskiem.
 
     def _on_map_pan_motion(self, event):
         start = getattr(self, "_pan_start", None)
+        # Ten blok przesuwa zasięg mapy zgodnie z ruchem myszy.
         if start is None or event.x is None or event.y is None:
             return
+        # Ten blok sprawdza warunek „start is None or event.x is None or event.y is None” i w razie potrzeby kończy tę czynność.
 
         px, py, x0, x1, y0, y1 = start
         bbox = self.ax.bbox
+        # Ten blok przesuwa zasięg mapy zgodnie z ruchem myszy.
         if bbox.width <= 0 or bbox.height <= 0:
             return
+        # Ten blok sprawdza warunek „bbox.width <= 0 or bbox.height <= 0” i w razie potrzeby kończy tę czynność.
 
         dx = (event.x - px) * (x1 - x0) / bbox.width
         dy = (event.y - py) * (y1 - y0) / bbox.height
+        # Ten blok przesuwa zasięg mapy zgodnie z ruchem myszy.
 
         self.ax.set_xlim(x0 - dx, x1 - dx)
         self.ax.set_ylim(y0 - dy, y1 - dy)
         self.ax.set_aspect("auto")
         self.ax.margins(x=0.005, y=0.005)
         self.canvas.draw_idle()
+        # Ten blok ustawia obszar widoczny na mapie.
 
     def _on_map_pan_release(self, event):
         if event.button == 2:
             self._pan_start = None
+        # Ten blok wykonuje tę część tylko wtedy, gdy event.button == 2.
 
     def _toggle_scale_lock(self):
         self._scale_magnification = 1.0
         self.canvas.draw_idle()
+        # Ten blok przełącza blokadę nominalnej skali.
 
     def _on_map_scroll(self, event):
         if event.inaxes != self.ax or event.xdata is None or event.ydata is None:
             return
+        # Ten blok sprawdza warunek „event.inaxes != self.ax or event.xdata is None or event.ydata is None” i w razie potrzeby kończy tę czynność.
         factor = 1 / 1.2 if event.button == "up" else 1.2
         locked = self._scale_locked.get() and self._scale_denominator is not None
+        # Ten blok obsługuje zoom kółkiem i powiększenie przy zablokowanej skali.
         if locked:
             nominal_scale = self._scale_denominator * self._scale_magnification
+        # Ten blok wykonuje tę część tylko wtedy, gdy locked.
         self._zoom_view(factor, event.xdata, event.ydata)
+        # Ten blok obsługuje zoom kółkiem i powiększenie przy zablokowanej skali.
         if locked:
-            # Scrolling changes both the extent and its center. Recompute the
-            # display magnification using the ground distance at the new center.
             self._update_map_scale(nominal_scale=nominal_scale)
+        # Ten blok wykonuje tę część tylko wtedy, gdy locked.
 
     def _zoom_view(self, factor, x, y):
         x0, x1 = self.ax.get_xlim()
@@ -834,15 +972,19 @@ class PSIPGISApp:
         self.ax.set_aspect("auto")
         self.ax.margins(x=0.005, y=0.005)
         self.canvas.draw_idle()
+        # Ten blok ustawia obszar widoczny na mapie.
 
     def _set_status(self, text):
         self.status_var.set(text)
         self.root.update_idletasks()
+        # Ten blok zmienia komunikat w dolnym pasku stanu.
 
     def _connect(self):
         cfg = self.db_config.copy()
         cfg["port"] = int(cfg["port"])
+        # Ten blok łączy aplikację z bazą danych.
         return psycopg2.connect(connect_timeout=5, **cfg)
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def connection_dialog(self):
         win = tk.Toplevel(self.root)
@@ -850,6 +992,7 @@ class PSIPGISApp:
         win.transient(self.root)
         win.grab_set()
         win.resizable(False, False)
+        # Ten blok pokazuje i sprawdza parametry połączenia z bazą.
 
         fields = [
             ("Host", "host"),
@@ -859,18 +1002,22 @@ class PSIPGISApp:
             ("Hasło", "password"),
         ]
         vars_by_key = {}
+        # Ten blok pokazuje i sprawdza parametry połączenia z bazą.
         for r, (label, key) in enumerate(fields):
             ttk.Label(win, text=label).grid(row=r, column=0, padx=10, pady=6, sticky=tk.W)
             var = tk.StringVar(value=self.db_config.get(key, ""))
             entry = ttk.Entry(win, textvariable=var, width=34, show="*" if key == "password" else "")
             entry.grid(row=r, column=1, padx=10, pady=6, sticky=tk.EW)
             vars_by_key[key] = var
+        # Ten blok pokazuje i sprawdza parametry połączenia z bazą dla kolejnych elementów.
 
         def test_and_save():
             new_cfg = {key: var.get().strip() for key, var in vars_by_key.items()}
+            # Ten blok sprawdza, czy da się połączyć z bazą, i zapamiętuje podane ustawienia.
             if not new_cfg["host"] or not new_cfg["port"] or not new_cfg["dbname"] or not new_cfg["user"]:
                 messagebox.showwarning("Brak danych", "Uzupełnij host, port, bazę i użytkownika.", parent=win)
                 return
+            # Ten blok sprawdza warunek „not new_cfg['host'] or not new_cfg['port'] or (not new_cfg['dbname']) or (not new_cfg['user'])” i w razie potrzeby kończy tę czynność.
             try:
                 old_cfg = self.db_config
                 self.db_config = new_cfg
@@ -883,17 +1030,22 @@ class PSIPGISApp:
                 self.db_config = old_cfg if "old_cfg" in locals() else self.db_config
                 messagebox.showerror("Błąd poĹ‚Ä…czenia", str(exc), parent=win)
                 return
+            # Ten blok próbuje wykonać operację, a w razie błędu obsługuje problem w części except.
             win.destroy()
             self._set_status("PoĹ‚Ä…czono z PostGIS.")
             messagebox.showinfo("Po\u0142\u0105czenie dzia\u0142a", "Po\u0142\u0105czono z baz\u0105 psip.\\n\\n" + version.splitlines()[0], parent=self.root)
             self.refresh_layer_catalog()
             self.load_default_layers()
+            # Ten blok sprawdza, czy da się połączyć z bazą, i zapamiętuje podane ustawienia.
 
         buttons = ttk.Frame(win)
         buttons.grid(row=len(fields), column=0, columnspan=2, padx=10, pady=10, sticky=tk.E)
         ttk.Button(buttons, text="Testuj i zapisz", command=test_and_save).pack(side=tk.LEFT, padx=4)
+        # Ten blok dodaje przycisk „Testuj i zapisz” i ustawia jego działanie.
         ttk.Button(buttons, text="Anuluj", command=win.destroy).pack(side=tk.LEFT, padx=4)
+        # Ten blok dodaje przycisk „Anuluj” i ustawia jego działanie.
         win.columnconfigure(1, weight=1)
+        # Ten blok dodaje opcję „Testuj i zapisz” i ustawia, co ma się stać po kliknięciu; dodaje opcję „Anuluj” i ustawia, co ma się stać po kliknięciu.
 
     def connect_and_load_defaults(self):
         try:
@@ -901,6 +1053,7 @@ class PSIPGISApp:
             conn.close()
             self.refresh_layer_catalog(show_errors=False)
             self.load_default_layers()
+            # Ten blok przy starcie pobiera katalog i domyślne warstwy.
         except Exception as exc:
             self._set_status("Brak poĹ‚Ä…czenia. Ustaw połączenie z bazą.")
             messagebox.showwarning(
@@ -910,6 +1063,7 @@ class PSIPGISApp:
                 "Możesz zmienić ustawienia w menu „Baza danych â†’ Połączenie z bazą”.",
                 parent=self.root
             )
+            # Ten blok przy starcie pobiera katalog i domyślne warstwy.
 
     def refresh_layer_catalog(self, show_errors=True):
         try:
@@ -949,23 +1103,31 @@ class PSIPGISApp:
                             gc.f_table_name
                     """)
                     rows = cur.fetchall()
+                    # Ten blok wysyła zapytanie do bazy danych.
             self.layer_infos = [LayerInfo(*row) for row in rows]
             self._set_status(f"Po\u0142\u0105czono. Znaleziono {len(self.layer_infos)} tabel przestrzennych.")
+            # Ten blok odczytuje listę tabel przestrzennych i ich metadane.
             return True
+            # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
         except Exception as exc:
             if show_errors:
                 messagebox.showerror("Błąd", f"Nie udało się pobraÄ‡ listy warstw:\n{exc}", parent=self.root)
+            # Ten blok wykonuje tę część tylko wtedy, gdy show_errors.
             self._set_status("Nie udało się pobraÄ‡ listy warstw.")
+            # Ten blok odczytuje listę tabel przestrzennych i ich metadane.
             return False
+            # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def load_default_layers(self):
         if not self.layer_infos:
             return
+        # Ten blok sprawdza warunek „not self.layer_infos” i w razie potrzeby kończy tę czynność.
         defaults = [
             ("public", "powiat", None),
             ("grid", "hexagons", 7),
         ]
         added = 0
+        # Ten blok wczytuje powiat i siatkę H3 7.
         for schema, table, resolution in defaults:
             if any(layer.info.schema == schema and layer.info.table == table and layer.resolution == resolution for layer in self.layers):
                 continue
@@ -976,16 +1138,19 @@ class PSIPGISApp:
                     added += 1
                 except Exception:
                     pass
+        # Ten blok wczytuje powiat i siatkę H3 7 dla kolejnych elementów.
         if added:
             self._refresh_layer_list()
             self.draw_map(fit=True)
         elif not self.layers:
             self._set_status("Po\u0142\u0105czono. Kliknij \u201eDodaj dane\u201d, aby wczyta\u0107 warstwy.")
+        # Ten blok wykonuje tę część tylko wtedy, gdy added.
 
     def _add_layer_sources(self, menu):
         menu.add_command(label="Z dysku…", command=self.add_local_layer_dialog)
         menu.add_command(label="Z bazy PostGIS…", command=self.add_data_dialog)
         menu.add_command(label="Nowa warstwa punktowa…", command=self._create_point_layer)
+        # Ten blok dodaje opcję „Z dysku…” i ustawia, co ma się stać po kliknięciu; dodaje opcję „Z bazy PostGIS…” i ustawia, co ma się stać po kliknięciu.
 
     def _create_point_layer(self):
         window = tk.Toplevel(self.root)
@@ -994,6 +1159,7 @@ class PSIPGISApp:
         frame = ttk.Frame(window, padding=14)
         frame.pack(fill=tk.BOTH, expand=True)
         frame.columnconfigure(1, weight=1)
+        # Ten blok umieszcza przygotowany panel w oknie.
 
         name = tk.StringVar(master=window)
         mode = tk.StringVar(master=window, value="temporary")
@@ -1005,12 +1171,15 @@ class PSIPGISApp:
         ttk.Radiobutton(
             frame, text="Warstwa tymczasowa", variable=mode, value="temporary",
         ).grid(row=1, columnspan=3, sticky="w", pady=(8, 0))
+        # Ten blok dodaje przycisk „Warstwa tymczasowa” i ustawia jego działanie.
         ttk.Radiobutton(
             frame, text="Zapisz warstwę", variable=mode, value="file",
         ).grid(row=2, columnspan=3, sticky="w")
+        # Ten blok dodaje przycisk „Zapisz warstwę” i ustawia jego działanie.
         ttk.Label(frame, text="Plik").grid(row=3, column=0, sticky="w")
         path_field = ttk.Entry(frame, textvariable=filename, width=36)
         path_field.grid(row=3, column=1, sticky="ew")
+        # Ten blok wyświetla napis „Nazwa warstwy”; dodaje opcję „Warstwa tymczasowa”.
 
         def browse():
             selected_type = tk.StringVar(master=window)
@@ -1020,76 +1189,99 @@ class PSIPGISApp:
                 filetypes=[("GeoJSON", "*.geojson"), ("Shapefile", "*.shp")],
                 confirmoverwrite=False,
             )
+            # Ten blok przygotowuje tekst, który okno będzie na bieżąco odświeżać.
             if path:
                 target = Path(path)
                 if not target.suffix:
                     extension = ".shp" if selected_type.get().startswith("Shapefile") else ".geojson"
                     target = target.with_suffix(extension)
                 filename.set(str(target))
+            # Ten blok wykonuje tę część tylko wtedy, gdy path.
 
         browse_button = ttk.Button(frame, text="Przeglądaj…", command=browse)
         browse_button.grid(row=3, column=2, padx=(6, 0))
         ttk.Label(frame, textvariable=error, style="Error.TLabel", wraplength=390).grid(
             row=4, columnspan=3, sticky="w", pady=(6, 0)
         )
+        # Ten blok dodaje opcję „Przeglądaj…” i ustawia, co ma się stać po kliknięciu.
 
         def update_mode(*_args):
             state = "normal" if mode.get() == "file" else "disabled"
             path_field.configure(state=state)
             browse_button.configure(state=state)
             error.set("")
+            # Ten blok włącza albo wyłącza pola zapisu zależnie od wybranej opcji.
 
         def create(_event=None):
             title = name.get().strip()
+            # Ten blok sprawdza formularz i tworzy warstwę.
             if not title:
                 error.set("Podaj nazwę warstwy.")
                 return
+            # Ten blok sprawdza warunek „not title” i w razie potrzeby kończy tę czynność.
             if any(layer.editable_points and layer.info.table == title for layer in self.layers):
                 error.set("Ta nazwa jest już używana.")
                 return
+            # Ten blok sprawdza warunek „any((layer.editable_points and layer.info.table == title for layer in self.layers))” i w razie potrzeby kończy tę czynność.
 
             path = None
+            # Ten blok sprawdza formularz i tworzy warstwę.
             if mode.get() == "file":
                 value = filename.get().strip()
+                # Ten blok sprawdza formularz i tworzy warstwę.
                 if not value:
                     error.set("Podaj ścieżkę do pliku.")
                     return
+                # Ten blok sprawdza warunek „not value” i w razie potrzeby kończy tę czynność.
                 path = Path(value).expanduser()
+                # Ten blok sprawdza formularz i tworzy warstwę.
                 if not path.suffix:
                     path = path.with_suffix(".geojson")
+                # Ten blok wykonuje tę część tylko wtedy, gdy not path.suffix.
                 extension = path.suffix.lower()
+                # Ten blok sprawdza formularz i tworzy warstwę.
                 if extension not in {".geojson", ".shp"}:
                     error.set("Wybierz plik .geojson lub .shp.")
                     return
+                # Ten blok sprawdza warunek „extension not in {'.geojson', '.shp'}” i w razie potrzeby kończy tę czynność.
                 targets = self._shapefile_targets(path) if extension == ".shp" else [path]
+                # Ten blok sprawdza formularz i tworzy warstwę.
                 if any(target.exists() for target in targets):
                     error.set("Ten plik już istnieje. Wybierz inną nazwę.")
                     return
+                # Ten blok sprawdza warunek „any((target.exists() for target in targets))” i w razie potrzeby kończy tę czynność.
 
             try:
                 self._add_point_layer(title, path)
             except (ImportError, OSError, ValueError) as exc:
                 error.set(f"Nie udało się zapisać warstwy: {exc}")
                 return
+            # Ten blok próbuje wykonać operację, a w razie błędu obsługuje problem w części except.
             window.destroy()
             self.canvas.get_tk_widget().focus_set()
+            # Ten blok sprawdza formularz i tworzy warstwę.
 
         actions = ttk.Frame(frame)
         actions.grid(row=5, columnspan=3, sticky="e", pady=(10, 0))
         ttk.Button(actions, text="Anuluj", command=window.destroy).pack(side=tk.LEFT, padx=(0, 6))
+        # Ten blok dodaje przycisk „Anuluj” i ustawia jego działanie.
         ttk.Button(actions, text="Utwórz", command=create).pack(side=tk.LEFT)
+        # Ten blok dodaje przycisk „Utwórz” i ustawia jego działanie.
         mode.trace_add("write", update_mode)
         update_mode()
         window.bind("<Escape>", lambda event: window.destroy())
         window.bind("<Return>", create)
         window.grab_set()
         name_field.focus_set()
+        # Ten blok dodaje opcję „Anuluj” i ustawia, co ma się stać po kliknięciu; dodaje opcję „Utwórz” i ustawia, co ma się stać po kliknięciu.
 
     def _save_point_layer(self, layer, path):
         if path.suffix.lower() == ".shp":
             from pyproj import CRS
             return self._save_shapefile(layer, path, CRS.from_epsg(4326))
+        # Ten blok sprawdza warunek „path.suffix.lower() == '.shp'” i w razie potrzeby kończy tę czynność.
         return self._save_geojson(layer, path)
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def _add_point_layer(self, name, path=None):
         info = LayerInfo("tymczasowa", name, "geom", 4326, "POINT", False, False)
@@ -1097,12 +1289,14 @@ class PSIPGISApp:
             info, [], color="#ffb454", editable_points=True,
             attribute_types={"nazwa": "text"}, attribute_rows=[],
         )
+        # Ten blok tworzy warstwę punktową w pamięci i opcjonalnie na dysku.
         if path is not None:
             path = path.resolve()
             if any(current.source_path == path for current in self.layers):
                 raise ValueError("Ten plik jest już otwarty jako warstwa.")
             self._save_point_layer(layer, path)
             layer.source_path = path
+        # Ten blok sprawdza warunek „path is not None” i zgłasza błąd, gdy dane nie pasują.
 
         self.layers.insert(0, layer)
         self._refresh_layer_list()
@@ -1112,42 +1306,55 @@ class PSIPGISApp:
         self.layer_list.see(key)
         self.draw_map()
         self._start_point_capture(layer)
+        # Ten blok tworzy warstwę punktową w pamięci i opcjonalnie na dysku.
 
     def _start_point_capture(self, layer):
         if self._measure_window is not None:
             self._close_measurement()
+        # Ten blok wykonuje tę część tylko wtedy, gdy self._measure_window is not None.
         if self.toolbar.mode:
             self.toolbar.pan()
+        # Ten blok wykonuje tę część tylko wtedy, gdy self.toolbar.mode.
         self._point_target = layer
         widget = self.canvas.get_tk_widget()
         widget.configure(cursor="crosshair")
         widget.focus_set()
         self._set_status("Kliknij miejsce na mapie, aby dodać punkt. Esc anuluje.")
+        # Ten blok włącza dodawanie punktów kliknięciami na mapie.
 
     def _cancel_point_capture(self, _event=None):
         if self._point_target is not None:
             self._point_target = None
             self.canvas.get_tk_widget().configure(cursor="")
             self._set_status("Anulowano dodawanie punktu.")
+        # Ten blok wykonuje tę część tylko wtedy, gdy self._point_target is not None.
 
     def _place_point(self, event):
         layer = self._point_target
+        # Ten blok dodaje geometrię punktu, jego nazwę i ewentualnie zapisuje plik.
         if layer is None or event.button != 1 or self.toolbar.mode:
             return
+        # Ten blok sprawdza warunek „layer is None or event.button != 1 or self.toolbar.mode” i w razie potrzeby kończy tę czynność.
         coordinates = self._measurement_point(event)
+        # Ten blok dodaje geometrię punktu, jego nazwę i ewentualnie zapisuje plik.
         if coordinates is None:
             return
+        # Ten blok sprawdza warunek „coordinates is None” i w razie potrzeby kończy tę czynność.
         if not any(current is layer for current in self.layers):
             self._cancel_point_capture()
             return
+        # Ten blok sprawdza warunek „not any((current is layer for current in self.layers))” i w razie potrzeby kończy tę czynność.
         name = simpledialog.askstring(
             "Dodaj punkt", "Nazwa punktu (opcjonalnie):", parent=self.root,
         )
         self.canvas.get_tk_widget().focus_set()
+        # Ten blok dodaje geometrię punktu, jego nazwę i ewentualnie zapisuje plik.
         if name is None:
             return
+        # Ten blok sprawdza warunek „name is None” i w razie potrzeby kończy tę czynność.
         layer.geometries.append(Point(*coordinates))
         layer.attribute_rows.append({"nazwa": name.strip() or None})
+        # Ten blok dodaje geometrię punktu, jego nazwę i ewentualnie zapisuje plik.
         if layer.source_path is not None:
             try:
                 self._save_point_layer(layer, layer.source_path)
@@ -1156,10 +1363,12 @@ class PSIPGISApp:
                 layer.attribute_rows.pop()
                 messagebox.showerror("Nie udało się zapisać punktu", str(error), parent=self.root)
                 return
+        # Ten blok wykonuje tę część tylko wtedy, gdy layer.source_path is not None.
         layer.visible = True
         self._refresh_layer_list()
         self.draw_map()
         self._set_status(f"Dodano punkt do warstwy {layer.info.table}. Kliknij dalej lub naciśnij Esc.")
+        # Ten blok dodaje geometrię punktu, jego nazwę i ewentualnie zapisuje plik.
 
     def add_local_layer_dialog(self):
         filename = filedialog.askopenfilename(
@@ -1170,22 +1379,28 @@ class PSIPGISApp:
                 ("GeoJSON", "*.geojson"),
             ],
         )
+        # Ten blok wybiera plik i odczytuje warstwę z dysku.
         if not filename:
             return
+        # Ten blok sprawdza warunek „not filename” i w razie potrzeby kończy tę czynność.
 
         path = Path(filename).resolve()
+        # Ten blok wybiera plik i odczytuje warstwę z dysku.
         try:
             if path.suffix.lower() == ".geojson":
                 layer = self._read_geojson(path)
+                # Ten blok wybiera plik i odczytuje warstwę z dysku.
             else:
                 from pyproj import CRS
                 projection = path.with_suffix(".prj")
                 crs = None
+                # Ten blok wybiera plik i odczytuje warstwę z dysku.
                 if projection.exists():
                     try:
                         crs = CRS.from_wkt(projection.read_text(encoding="utf-8-sig"))
                     except (ValueError, RuntimeError):
                         pass
+                # Ten blok wykonuje tę część tylko wtedy, gdy projection.exists().
                 if crs is None:
                     epsg = simpledialog.askinteger(
                         "Układ współrzędnych",
@@ -1195,17 +1410,23 @@ class PSIPGISApp:
                     if epsg is None:
                         return
                     crs = CRS.from_epsg(epsg)
+                # Ten blok wykonuje tę część tylko wtedy, gdy crs is None.
                 layer = self._read_shapefile(path, crs)
+                # Ten blok wybiera plik i odczytuje warstwę z dysku.
         except ImportError:
             messagebox.showerror(
                 "Dodaj warstwę z dysku",
                 "Do otwierania SHP zainstaluj biblioteki: py -3.12 -m pip install pyshp pyproj",
                 parent=self.root,
             )
+            # Ten blok wybiera plik i odczytuje warstwę z dysku.
             return
+            # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
         except Exception as error:
             messagebox.showerror("Nie udało się otworzyć warstwy", str(error), parent=self.root)
+            # Ten blok wybiera plik i odczytuje warstwę z dysku.
             return
+            # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
         key = self._layer_tree_key(layer)
         self.layers = [current for current in self.layers if self._layer_tree_key(current) != key]
@@ -1217,47 +1438,63 @@ class PSIPGISApp:
         self.draw_map()
         self.zoom_to_selected_layer()
         self._set_status(f"Wczytano z dysku: {layer.display_name}.")
+        # Ten blok wybiera plik i odczytuje warstwę z dysku.
 
     def _read_geojson(self, path):
         data = json.loads(path.read_text(encoding="utf-8-sig"))
+        # Ten blok odczytuje geometrie i właściwości obiektów GeoJSON.
         if not isinstance(data, dict):
             raise ValueError("Plik nie zawiera obiektu GeoJSON.")
+        # Ten blok sprawdza warunek „not isinstance(data, dict)” i zgłasza błąd, gdy dane nie pasują.
         if data.get("type") == "FeatureCollection":
             features = data["features"]
         elif data.get("type") == "Feature":
             features = [data]
         else:
             features = [{"geometry": data, "properties": {}}]
+        # Ten blok wykonuje tę część tylko wtedy, gdy data.get('type') == 'FeatureCollection'.
 
         geometries = []
         rows = []
         field_types = {}
+        # Ten blok odczytuje geometrie i właściwości obiektów GeoJSON.
         for feature in features:
             if feature.get("geometry") is None:
                 continue
+            # Ten blok wykonuje tę część tylko wtedy, gdy feature.get('geometry') is None.
             geometry = shape(feature["geometry"])
+            # Ten blok odczytuje geometrie i właściwości obiektów GeoJSON.
             if geometry.is_empty:
                 continue
+            # Ten blok wykonuje tę część tylko wtedy, gdy geometry.is_empty.
             if not all(math.isfinite(value) for value in geometry.bounds):
                 raise ValueError("GeoJSON zawiera nieprawidłowe współrzędne.")
+            # Ten blok sprawdza warunek „not all((math.isfinite(value) for value in geometry.bounds))” i zgłasza błąd, gdy dane nie pasują.
             properties = feature.get("properties") or {}
+            # Ten blok odczytuje geometrie i właściwości obiektów GeoJSON.
             if not isinstance(properties, dict):
                 raise ValueError("Atrybuty GeoJSON muszą być zapisane jako obiekt.")
+            # Ten blok sprawdza warunek „not isinstance(properties, dict)” i zgłasza błąd, gdy dane nie pasują.
             geometries.append(geometry)
             rows.append(properties)
+            # Ten blok odczytuje geometrie i właściwości obiektów GeoJSON.
             for field, value in properties.items():
                 kind = field_types.setdefault(field, "numeric")
                 if value is not None and type(value) not in (int, float):
                     field_types[field] = "text"
+            # Ten blok odczytuje geometrie i właściwości obiektów GeoJSON dla kolejnych elementów.
 
         if not geometries and features:
             raise ValueError("Plik nie zawiera geometrii do wyświetlenia.")
+        # Ten blok sprawdza warunek „not geometries and features” i zgłasza błąd, gdy dane nie pasują.
         kinds = {geometry.geom_type.upper() for geometry in geometries}
         kind = kinds.pop() if len(kinds) == 1 else "GEOMETRYCOLLECTION"
         info = LayerInfo("plik", path.name, "GeoJSON", 4326, kind, False, False)
+        # Ten blok odczytuje geometrie i właściwości obiektów GeoJSON.
         return MapLayer(
             info, geometries, source_path=path, attribute_types=field_types, attribute_rows=rows,
         )
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def export_geojson_dialog(self, layer):
         filename = filedialog.asksaveasfilename(
@@ -1265,33 +1502,43 @@ class PSIPGISApp:
             initialfile=layer.source_path.stem if layer.source_path else layer.info.table,
             defaultextension=".geojson", filetypes=[("GeoJSON", "*.geojson")],
         )
+        # Ten blok zbiera ścieżkę i uruchamia eksport GeoJSON.
         if not filename:
             return
+        # Ten blok sprawdza warunek „not filename” i w razie potrzeby kończy tę czynność.
 
         path = Path(filename).resolve()
+        # Ten blok zbiera ścieżkę i uruchamia eksport GeoJSON.
         try:
             count = self._save_geojson(layer, path)
         except Exception as error:
             messagebox.showerror("Nie udało się zapisać GeoJSON", str(error), parent=self.root)
             return
+        # Ten blok próbuje wykonać operację, a w razie błędu obsługuje problem w części except.
 
         self._set_status(f"Zapisano {count} obiektów do {path.name}.")
         messagebox.showinfo("Eksport GeoJSON", f"Zapisano {count} obiektów w pliku {path.name}.", parent=self.root)
+        # Ten blok zbiera ścieżkę i uruchamia eksport GeoJSON.
 
     def _save_geojson(self, layer, path):
         with tempfile.TemporaryDirectory(dir=path.parent) as directory:
             staged = Path(directory) / path.name
             count = self._write_geojson(layer, staged)
             staged.replace(path)
+        # Ten blok korzysta z potrzebnego zasobu i sprząta po zakończeniu tej części.
         return count
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def _write_geojson(self, layer, path):
         _, geometries, rows = self._layer_export_data(layer)
+        # Ten blok zapisuje geometrie i atrybuty do FeatureCollection.
 
         def encode(value):
             if isinstance(value, Decimal) and value.is_finite():
                 return int(value) if value == value.to_integral_value() else float(value)
+            # Ten blok sprawdza warunek „isinstance(value, Decimal) and value.is_finite()” i w razie potrzeby kończy tę czynność.
             return str(value)
+            # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
         with path.open("w", encoding="utf-8") as stream:
             stream.write('{"type":"FeatureCollection","features":[\n')
@@ -1303,23 +1550,29 @@ class PSIPGISApp:
                     stream, ensure_ascii=False, default=encode, allow_nan=False,
                 )
             stream.write("\n]}\n")
+        # Ten blok otwiera plik, wykonuje zapis lub odczyt i potem go zamyka.
         return len(geometries)
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def _read_shapefile(self, path, crs):
         import shapefile
         from pyproj import Transformer
+        # Ten blok wczytuje biblioteki potrzebne w dalszej części pliku.
 
         projection = Transformer.from_crs(crs, "EPSG:4326", always_xy=True)
         cpg = path.with_suffix(".cpg")
         encoding = cpg.read_text(encoding="utf-8-sig").strip() if cpg.exists() else "utf-8"
         encoding = encoding or "utf-8"
+        # Ten blok odczytuje SHP i DBF, a współrzędne przelicza do EPSG 4326.
         if encoding == "65001":
             encoding = "utf-8"
         elif encoding.isdecimal():
             encoding = f"cp{encoding}"
+        # Ten blok wykonuje tę część tylko wtedy, gdy encoding == '65001'.
 
         geometries = []
         rows = []
+        # Ten blok odczytuje SHP i DBF, a współrzędne przelicza do EPSG 4326.
         with shapefile.Reader(str(path), encoding=encoding) as reader:
             field_types = {
                 field.name: "numeric" if field.field_type in ("N", "F") else "text"
@@ -1333,14 +1586,18 @@ class PSIPGISApp:
                 if not geometry.is_empty:
                     geometries.append(geometry)
                     rows.append(item.record.as_dict())
+        # Ten blok korzysta z potrzebnego zasobu i sprząta po zakończeniu tej części.
 
         if (not geometries and not empty_point_file) or not all(math.isfinite(v) for g in geometries for v in g.bounds):
             raise ValueError("Plik nie zawiera geometrii, którą można wyświetlić w podanym układzie.")
+        # Ten blok sprawdza warunek „not geometries and (not empty_point_file) or not all((math.isfinite(v) for g in geometries for v in g.bounds))” i zgłasza błąd, gdy dane nie pasują.
         kind = geometries[0].geom_type.upper() if geometries else "POINT"
         info = LayerInfo("plik", path.name, "SHP", crs.to_epsg(), kind, False, False)
+        # Ten blok odczytuje SHP i DBF, a współrzędne przelicza do EPSG 4326.
         return MapLayer(
             info, geometries, source_path=path, attribute_types=field_types, attribute_rows=rows,
         )
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def export_shapefile_dialog(self, layer):
         filename = filedialog.asksaveasfilename(
@@ -1349,8 +1606,10 @@ class PSIPGISApp:
             defaultextension=".shp", filetypes=[("ESRI Shapefile", "*.shp")],
             confirmoverwrite=False,
         )
+        # Ten blok zbiera nazwę i układ współrzędnych eksportu SHP.
         if not filename:
             return
+        # Ten blok sprawdza warunek „not filename” i w razie potrzeby kończy tę czynność.
 
         path = Path(filename).resolve()
         epsg = simpledialog.askinteger(
@@ -1358,15 +1617,19 @@ class PSIPGISApp:
             initialvalue=layer.info.srid if layer.info.srid and layer.info.srid > 0 else 4326,
             minvalue=1, parent=self.root,
         )
+        # Ten blok zbiera nazwę i układ współrzędnych eksportu SHP.
         if epsg is None:
             return
+        # Ten blok sprawdza warunek „epsg is None” i w razie potrzeby kończy tę czynność.
 
         targets = self._shapefile_targets(path)
+        # Ten blok zbiera nazwę i układ współrzędnych eksportu SHP.
         if any(target.exists() for target in targets) and not messagebox.askyesno(
             "Nadpisać warstwę?", f"Zastąpić istniejące pliki warstwy {path.stem}?",
             parent=self.root,
         ):
             return
+        # Ten blok sprawdza warunek „any((target.exists() for target in targets)) and (not messagebox.askyesno('Nadpisać warstwę?', f'Zastąpić istniejące pliki warstwy {path.stem}?', parent=self.root))” i w razie potrzeby kończy tę czynność.
 
         try:
             from pyproj import CRS
@@ -1381,19 +1644,23 @@ class PSIPGISApp:
         except Exception as error:
             messagebox.showerror("Nie udało się zapisać SHP", str(error), parent=self.root)
             return
+        # Ten blok próbuje wykonać operację, a w razie błędu obsługuje problem w części except.
 
         self._set_status(f"Zapisano {count} obiektów do {path.with_suffix('.shp').name}.")
         messagebox.showinfo(
             "Eksport SHP", f"Zapisano {count} obiektów w pliku:\n{path.with_suffix('.shp')}",
             parent=self.root,
         )
+        # Ten blok zbiera nazwę i układ współrzędnych eksportu SHP.
 
     @staticmethod
     def _shapefile_targets(path):
         return [path.with_suffix(extension) for extension in (".shp", ".shx", ".dbf", ".prj", ".cpg")]
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def _save_shapefile(self, layer, path, crs):
         targets = self._shapefile_targets(path)
+        # Ten blok zapisuje zestaw SHP z możliwością wycofania częściowej zamiany.
         with tempfile.TemporaryDirectory(dir=path.parent) as directory:
             staging = Path(directory)
             staged = staging / path.with_suffix(".shp").name
@@ -1402,25 +1669,33 @@ class PSIPGISApp:
             backup.mkdir()
             saved = []
             installed = []
+            # Ten blok zapisuje zestaw SHP z możliwością wycofania częściowej zamiany.
             try:
                 for target in targets:
                     if target.exists():
                         target.replace(backup / target.name)
                         saved.append(target)
+                # Ten blok zapisuje zestaw SHP z możliwością wycofania częściowej zamiany dla kolejnych elementów.
                 for target in targets:
                     (staging / target.name).replace(target)
                     installed.append(target)
+                # Ten blok zapisuje zestaw SHP z możliwością wycofania częściowej zamiany dla kolejnych elementów.
             except OSError:
                 for target in installed:
                     target.unlink()
+                # Ten blok zapisuje zestaw SHP z możliwością wycofania częściowej zamiany dla kolejnych elementów.
                 for target in saved:
                     (backup / target.name).replace(target)
+                # Ten blok zapisuje zestaw SHP z możliwością wycofania częściowej zamiany dla kolejnych elementów.
                 raise
+                # Ten blok przerywa tę czynność i przekazuje informację o błędzie.
         return count
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def _layer_export_data(self, layer):
         if layer.attribute_rows is not None:
             return layer.attribute_types, layer.geometries, layer.attribute_rows
+        # Ten blok sprawdza warunek „layer.attribute_rows is not None” i w razie potrzeby kończy tę czynność.
 
         info = layer.info
         fields = self._searchable_attributes(info)
@@ -1432,27 +1707,35 @@ class PSIPGISApp:
             geometry, geometry,
         )
         params = []
+        # Ten blok zbiera geometrie oraz atrybuty z pamięci albo z PostGIS.
         if layer.resolution is not None and info.has_resolution:
             query += sql.SQL(" AND resolution = %s")
             params.append(layer.resolution)
+        # Ten blok wykonuje tę część tylko wtedy, gdy layer.resolution is not None and info.has_resolution.
 
         geometries = []
         rows = []
+        # Ten blok zbiera geometrie oraz atrybuty z pamięci albo z PostGIS.
         with closing(self._connect()) as conn, conn.cursor() as cursor:
             cursor.execute(query, params)
             for raw_geometry, *values in cursor:
                 geometries.append(wkb.loads(bytes(raw_geometry)))
                 rows.append(dict(zip(fields, values)))
+        # Ten blok otwiera połączenie z bazą i wykonuje w nim zapytania.
         return fields, geometries, rows
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def _write_shapefile(self, layer, path, crs):
         import shapefile
         from pyproj import Transformer
+        # Ten blok wczytuje biblioteki potrzebne w dalszej części pliku.
 
         fields, geometries, rows = self._layer_export_data(layer)
         kinds = {geometry.geom_type for geometry in geometries}
+        # Ten blok zapisuje geometrię, pola DBF i opis układu współrzędnych.
         if not kinds and not layer.editable_points:
             raise ValueError("Warstwa nie zawiera obiektów do zapisania.")
+        # Ten blok sprawdza warunek „not kinds and (not layer.editable_points)” i zgłasza błąd, gdy dane nie pasują.
         if not kinds or kinds == {"Point"}:
             shape_type = shapefile.POINT
         elif kinds <= {"Point", "MultiPoint"}:
@@ -1463,43 +1746,55 @@ class PSIPGISApp:
             shape_type = shapefile.POLYGON
         else:
             raise ValueError("SHP wymaga jednego rodzaju geometrii w warstwie.")
+        # Ten blok sprawdza warunek „not kinds or kinds == {'Point'}” i zgłasza błąd, gdy dane nie pasują.
 
         project = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
         integer_types = {"int2", "int4", "int8"}
         number_types = {"numeric", "float4", "float8"}
+        # Ten blok zapisuje geometrię, pola DBF i opis układu współrzędnych.
         with shapefile.Writer(str(path), shapeType=shape_type, encoding="utf-8") as writer:
             names = set()
+            # Ten blok zapisuje geometrię, pola DBF i opis układu współrzędnych.
             for field, kind in fields.items():
                 base = re.sub(r"[^A-Za-z0-9_]", "_", field) or "pole"
                 name = base[:10]
                 suffix = 1
+                # Ten blok zapisuje geometrię, pola DBF i opis układu współrzędnych.
                 while name.upper() in names:
                     tail = str(suffix)
                     name = base[:10 - len(tail)] + tail
                     suffix += 1
+                # Ten blok zapisuje geometrię, pola DBF i opis układu współrzędnych dla kolejnych elementów.
                 names.add(name.upper())
+                # Ten blok zapisuje geometrię, pola DBF i opis układu współrzędnych.
                 if kind in integer_types:
                     writer.field(name, "N", size=20)
                 elif kind in number_types:
                     writer.field(name, "F", size=24, decimal=12)
                 else:
                     writer.field(name, "C", size=254)
+                # Ten blok wykonuje tę część tylko wtedy, gdy kind in integer_types.
 
             if not fields:
                 writer.field("ID", "N", size=12)
+            # Ten blok wykonuje tę część tylko wtedy, gdy not fields.
 
             for index, (geometry, row) in enumerate(zip(geometries, rows), start=1):
                 geometry = force_2d(transform(project.transform, geometry))
+                # Ten blok zapisuje geometrię, pola DBF i opis układu współrzędnych.
                 if not all(math.isfinite(value) for value in geometry.bounds):
                     raise ValueError("Nie można przeliczyć geometrii na wybrany układ.")
+                # Ten blok sprawdza warunek „not all((math.isfinite(value) for value in geometry.bounds))” i zgłasza błąd, gdy dane nie pasują.
                 if shape_type == shapefile.MULTIPOINT and isinstance(geometry, Point):
                     geometry = MultiPoint([geometry])
                 elif isinstance(geometry, Polygon):
                     geometry = orient(geometry, sign=-1)
                 elif isinstance(geometry, MultiPolygon):
                     geometry = MultiPolygon([orient(part, sign=-1) for part in geometry.geoms])
+                # Ten blok wykonuje tę część tylko wtedy, gdy shape_type == shapefile.MULTIPOINT and isinstance(geometry, Point).
 
                 values = []
+                # Ten blok zapisuje geometrię, pola DBF i opis układu współrzędnych.
                 for field, kind in fields.items():
                     value = row.get(field)
                     if value is not None:
@@ -1511,15 +1806,20 @@ class PSIPGISApp:
                             if len(value.encode("utf-8")) > 254:
                                 raise ValueError(f"Tekst w polu {field} przekracza limit 254 bajtów DBF.")
                     values.append(value)
+                # Ten blok zapisuje geometrię, pola DBF i opis układu współrzędnych dla kolejnych elementów.
                 if isinstance(geometry, Point):
                     writer.point(geometry.x, geometry.y)
                 else:
                     writer.shape(geometry.__geo_interface__)
+                # Ten blok wykonuje tę część tylko wtedy, gdy isinstance(geometry, Point).
                 writer.record(*(values if fields else [index]))
+                # Ten blok zapisuje dane opisowe obiektu w pliku SHP.
 
         path.with_suffix(".prj").write_text(crs.to_wkt(version="WKT1_ESRI"), encoding="utf-8")
         path.with_suffix(".cpg").write_text("UTF-8", encoding="ascii")
+        # Ten blok zapisuje geometrię, pola DBF i opis układu współrzędnych.
         return len(geometries)
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def add_data_dialog(self):
         if not self.refresh_layer_catalog(show_errors=False):
@@ -1529,11 +1829,13 @@ class PSIPGISApp:
                 parent=self.root
             )
             return
+        # Ten blok sprawdza warunek „not self.refresh_layer_catalog(show_errors=False)” i w razie potrzeby kończy tę czynność.
 
         win = tk.Toplevel(self.root)
         win.title("Dodaj dane z PostGIS")
         win.geometry("850x520")
         win.minsize(700, 380)
+        # Ten blok wyświetla katalog PostGIS i obsługuje dodawanie tabel oraz wariantów H3.
 
         top = ttk.Frame(win, padding=10)
         top.pack(fill=tk.X)
@@ -1541,25 +1843,30 @@ class PSIPGISApp:
         search_var = tk.StringVar()
         search_entry = ttk.Entry(top, textvariable=search_var, width=35)
         search_entry.pack(side=tk.LEFT, padx=8)
+        # Ten blok wyświetla napis „Szukaj warstwy:”.
 
         columns = ("schema", "table", "type", "srid", "resolution")
         tree = ttk.Treeview(
             win, columns=columns, show="headings", selectmode="browse"
         )
+        # Ten blok tworzy listę z wierszami do pokazywania warstw lub wyników.
 
         tree.heading("schema", text="Schemat")
         tree.heading("table", text="Tabela")
         tree.heading("type", text="Typ geometrii")
         tree.heading("srid", text="EPSG")
         tree.heading("resolution", text="Rozdzielczość")
+        # Ten blok wyświetla katalog PostGIS i obsługuje dodawanie tabel oraz wariantów H3.
 
         tree.column("schema", width=100)
         tree.column("table", width=230)
         tree.column("type", width=160)
         tree.column("srid", width=75, anchor=tk.CENTER)
         tree.column("resolution", width=120, anchor=tk.CENTER)
+        # Ten blok wyświetla katalog PostGIS i obsługuje dodawanie tabel oraz wariantów H3.
 
         tree.pack(fill=tk.BOTH, expand=True, padx=10, pady=(0, 8))
+        # Ten blok wyświetla katalog PostGIS i obsługuje dodawanie tabel oraz wariantów H3.
 
         bottom = ttk.Frame(win, padding=10)
         bottom.pack(fill=tk.X)
@@ -1567,19 +1874,23 @@ class PSIPGISApp:
             bottom,
             text="Wybierz konkretną warstwę z listy."
         ).pack(side=tk.LEFT)
+        # Ten blok wyświetla napis „Wybierz konkretną warstwę z listy.”.
 
         row_map = {}
         resolution_cache = {}
+        # Ten blok wyświetla katalog PostGIS i obsługuje dodawanie tabel oraz wariantów H3.
 
         def populate(*_):
             tree.delete(*tree.get_children())
             row_map.clear()
             needle = search_var.get().strip().lower()
+            # Ten blok wpisuje dostępne warstwy z bazy na listę.
 
             for i, info in enumerate(self.layer_infos):
                 if info.has_resolution:
                     if i not in resolution_cache:
                         conn = self._connect()
+                        # Ten blok wpisuje dostępne warstwy z bazy na listę.
                         try:
                             with conn.cursor() as cur:
                                 cur.execute(
@@ -1596,19 +1907,25 @@ class PSIPGISApp:
                                 resolution_cache[i] = [
                                     int(row[0]) for row in cur.fetchall()
                                 ]
+                                # Ten blok wysyła zapytanie do bazy danych.
                         except Exception as exc:
                             messagebox.showerror(
                                 "Błąd odczytu rozdzielczości",
                                 f"{info.full_name}: {exc}",
                                 parent=win
                             )
+                            # Ten blok wpisuje dostępne warstwy z bazy na listę.
                             return
+                            # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
                         finally:
                             conn.close()
+                            # Ten blok wpisuje dostępne warstwy z bazy na listę.
 
                     variants = resolution_cache[i] or [None]
+                    # Ten blok wpisuje dostępne warstwy z bazy na listę.
                 else:
                     variants = [None]
+                    # Ten blok wpisuje dostępne warstwy z bazy na listę.
 
                 for resolution in variants:
                     table_label = (
@@ -1616,14 +1933,17 @@ class PSIPGISApp:
                         if resolution is not None
                         else info.table
                     )
+                    # Ten blok wpisuje dostępne warstwy z bazy na listę.
 
                     searchable = (
                         f"{info.schema} {table_label} "
                         f"{info.geom_type} {info.srid}"
                     ).lower()
+                    # Ten blok wpisuje dostępne warstwy z bazy na listę.
 
                     if needle and needle not in searchable:
                         continue
+                    # Ten blok wykonuje tę część tylko wtedy, gdy needle and needle not in searchable.
 
                     iid = f"{i}:{resolution if resolution is not None else 'all'}"
                     tree.insert(
@@ -1637,9 +1957,11 @@ class PSIPGISApp:
                         )
                     )
                     row_map[iid] = (info, resolution)
+                    # Ten blok wpisuje dostępne warstwy z bazy na listę.
 
         def add_selected():
             selected = tree.selection()
+            # Ten blok wczytuje zaznaczoną tabelę lub wybraną rozdzielczość H3.
             if not selected:
                 messagebox.showwarning(
                     "Wybierz warstw?",
@@ -1647,8 +1969,10 @@ class PSIPGISApp:
                     parent=win
                 )
                 return
+            # Ten blok sprawdza warunek „not selected” i w razie potrzeby kończy tę czynność.
 
             info, resolution = row_map[selected[0]]
+            # Ten blok wczytuje zaznaczoną tabelę lub wybraną rozdzielczość H3.
 
             try:
                 if info.has_iop:
@@ -1656,11 +1980,13 @@ class PSIPGISApp:
                     import subprocess
                     import sys
                     from pathlib import Path
+                    # Ten blok wczytuje biblioteki potrzebne w dalszej części pliku.
 
                     root_dir = Path(__file__).resolve().parents[1]
                     config_path = root_dir / "config" / "iop_config.json"
                     script_path = root_dir / "scripts" / "run_iop.py"
                     sql_path = root_dir / "scripts" / "create_iop_color_layers.sql"
+                    # Ten blok wczytuje zaznaczoną tabelę lub wybraną rozdzielczość H3.
 
                     defaults = {
                         "k_land": 1.6,
@@ -1668,12 +1994,15 @@ class PSIPGISApp:
                         "k_roads": 0.8,
                         "k_buildings": 0.4
                     }
+                    # Ten blok wczytuje zaznaczoną tabelę lub wybraną rozdzielczość H3.
 
                     old_config = config_path.read_text(encoding="utf-8")
+                    # Ten blok wczytuje zaznaczoną tabelę lub wybraną rozdzielczość H3.
 
                     try:
                         config = json.loads(old_config)
                         config["weights"] = defaults
+                        # Ten blok wczytuje zaznaczoną tabelę lub wybraną rozdzielczość H3.
 
                         temp_path = config_path.with_suffix(".json.tmp")
                         temp_path.write_text(
@@ -1681,11 +2010,13 @@ class PSIPGISApp:
                             encoding="utf-8"
                         )
                         temp_path.replace(config_path)
+                        # Ten blok wczytuje zaznaczoną tabelę lub wybraną rozdzielczość H3.
 
                         self._set_status(
                             "IOP: przeliczanie na wagach domy?lnych..."
                         )
                         win.update_idletasks()
+                        # Ten blok wczytuje zaznaczoną tabelę lub wybraną rozdzielczość H3.
 
                         result = subprocess.run(
                             [sys.executable, str(script_path), "--replace"],
@@ -1696,6 +2027,7 @@ class PSIPGISApp:
                             errors="replace",
                             timeout=300
                         )
+                        # Ten blok uruchamia potrzebny skrypt jako osobny proces.
 
                         if result.returncode != 0:
                             raise RuntimeError(
@@ -1704,32 +2036,39 @@ class PSIPGISApp:
                                 + "\n"
                                 + result.stderr[-5000:]
                             )
+                        # Ten blok sprawdza warunek „result.returncode != 0” i zgłasza błąd, gdy dane nie pasują.
 
                         self._set_status(
                             "IOP: aktualizacja kolor?w..."
                         )
                         win.update_idletasks()
+                        # Ten blok wczytuje zaznaczoną tabelę lub wybraną rozdzielczość H3.
 
                         with self._connect() as conn:
                             with conn.cursor() as cur:
                                 cur.execute(
                                     sql_path.read_text(encoding="utf-8")
                                 )
+                        # Ten blok otwiera połączenie z bazą i wykonuje w nim zapytania.
 
                     finally:
                         config_path.write_text(
                             old_config,
                             encoding="utf-8"
                         )
+                        # Ten blok wczytuje zaznaczoną tabelę lub wybraną rozdzielczość H3.
 
                 layer = self._load_layer(info, resolution, fit=True, move_to_top=True)
+                # Ten blok wczytuje zaznaczoną tabelę lub wybraną rozdzielczość H3.
 
                 if info.has_iop:
                     layer._iop_weights = [
                         1.6, 1.2, 0.8, 0.4
                     ]
+                # Ten blok wykonuje tę część tylko wtedy, gdy info.has_iop.
 
                 win.destroy()
+                # Ten blok wczytuje zaznaczoną tabelę lub wybraną rozdzielczość H3.
 
             except Exception as exc:
                 messagebox.showerror(
@@ -1737,56 +2076,70 @@ class PSIPGISApp:
                     str(exc),
                     parent=win
                 )
+                # Ten blok wczytuje zaznaczoną tabelę lub wybraną rozdzielczość H3.
 
         tree.bind("<Double-1>", lambda event: add_selected())
         search_var.trace_add("write", populate)
+        # Ten blok ustawia reakcję na kliknięcie albo naciśnięcie klawisza.
 
         ttk.Button(
             bottom, text="Anuluj", command=win.destroy
         ).pack(side=tk.RIGHT, padx=(5, 0))
+        # Ten blok dodaje przycisk „Anuluj” i ustawia jego działanie.
         ttk.Button(
             bottom, text="Dodaj", command=add_selected
         ).pack(side=tk.RIGHT)
+        # Ten blok dodaje przycisk „Dodaj” i ustawia jego działanie.
 
         populate()
         search_entry.focus_set()
+        # Ten blok wyświetla katalog PostGIS i obsługuje dodawanie tabel oraz wariantów H3.
 
     @staticmethod
     def _iop_color(value, mode):
         if value is None or math.isnan(value):
             return IOP_MISSING_COLOR
+        # Ten blok sprawdza warunek „value is None or math.isnan(value)” i w razie potrzeby kończy tę czynność.
 
         if mode == "contrast":
             magnitude = min(1.0, abs(value) / 0.5) ** 0.65
             value = math.copysign(magnitude, value)
         else:
             magnitude = min(1.0, abs(value))
+        # Ten blok wykonuje tę część tylko wtedy, gdy mode == 'contrast'.
 
         endpoint = IOP_RED if value < 0 else IOP_GREEN
         channels = (
             round(white + magnitude * (target - white))
             for white, target in zip(IOP_WHITE, endpoint)
         )
+        # Ten blok ustawia kolory, z których powstaje legenda IOP.
         return "#{:02x}{:02x}{:02x}".format(*channels)
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def _update_iop_color_scale(self):
         mode = self.iop_color_scale.get()
+        # Ten blok przelicza kolory warstw i odświeża mapę oraz legendę.
         for layer in self.layers:
             if layer.iop_values is not None:
                 layer.feature_colors = [
                     self._iop_color(value, mode) for value in layer.iop_values
                 ]
+        # Ten blok przelicza kolory warstw i odświeża mapę oraz legendę dla kolejnych elementów.
         self._refresh_layer_list()
         self.draw_map(fit=False)
+        # Ten blok przelicza kolory warstw i odświeża mapę oraz legendę.
 
     def _load_layer(self, info, resolution=None, fit=True, show_errors=True, move_to_top=False):
         self._set_status(f"Wczytywanie {info.full_name}…")
+        # Ten blok pobiera geometrię i wartości IOP z tabeli PostGIS.
 
         geom_ident = sql.Identifier(info.geom_column)
         iop_select = (
             sql.SQL(", {}").format(sql.Identifier("iop"))
             if info.has_iop else sql.SQL("")
         )
+        # Ten blok pobiera geometrię i wartości IOP z tabeli PostGIS.
 
         query = sql.SQL("""
             SELECT
@@ -1800,24 +2153,32 @@ class PSIPGISApp:
             schema=sql.Identifier(info.schema),
             table=sql.Identifier(info.table),
         )
+        # Ten blok pobiera geometrię i wartości IOP z tabeli PostGIS.
 
         if resolution is not None and info.has_resolution:
             query += sql.SQL(" AND resolution = %s")
+        # Ten blok wykonuje tę część tylko wtedy, gdy resolution is not None and info.has_resolution.
         query += sql.SQL(" LIMIT %s")
+        # Ten blok pobiera geometrię i wartości IOP z tabeli PostGIS.
 
         params = []
+        # Ten blok pobiera geometrię i wartości IOP z tabeli PostGIS.
         if resolution is not None and info.has_resolution:
             params.append(resolution)
+        # Ten blok wykonuje tę część tylko wtedy, gdy resolution is not None and info.has_resolution.
         params.append(MAX_FEATURES)
+        # Ten blok ustawia największą liczbę obiektów pobieranych naraz do podglądu.
 
         geometries = []
         feature_values = []
         iop_min = None
         iop_max = None
         conn = self._connect()
+        # Ten blok pobiera geometrię i wartości IOP z tabeli PostGIS.
         try:
             with conn.cursor() as cur:
                 cur.execute(query, params)
+                # Ten blok wysyła zapytanie do bazy danych.
                 for row in cur.fetchall():
                     geom_bin = row[0]
                     if not geom_bin:
@@ -1830,10 +2191,8 @@ class PSIPGISApp:
                         feature_values.append(
                             float(raw_value) if raw_value is not None else None
                         )
+                # Ten blok pobiera geometrię i wartości IOP z tabeli PostGIS dla kolejnych elementów.
 
-                # Zakres globalny z całej tabeli źródłowej grid.iop_test.
-                # To odtwarza wcześniejszy styl QGIS, w którym minimum i maksimum
-                # były pobierane przed filtrowaniem warstw na rozdzielczości.
                 if info.has_iop:
                     cur.execute(
                         "SELECT MIN(iop), MAX(iop) FROM grid.iop_test "
@@ -1846,16 +2205,21 @@ class PSIPGISApp:
                     else:
                         iop_min = None
                         iop_max = None
+                # Ten blok wykonuje tę część tylko wtedy, gdy info.has_iop.
         finally:
             conn.close()
+            # Ten blok pobiera geometrię i wartości IOP z tabeli PostGIS.
 
         if not geometries:
             raise RuntimeError("Warstwa nie zawiera geometrii do wyświetlenia.")
+        # Ten blok sprawdza warunek „not geometries” i zgłasza błąd, gdy dane nie pasują.
 
         feature_colors = None
+        # Ten blok pobiera geometrię i wartości IOP z tabeli PostGIS.
         if info.has_iop:
             mode = self.iop_color_scale.get()
             feature_colors = [self._iop_color(value, mode) for value in feature_values]
+        # Ten blok wykonuje tę część tylko wtedy, gdy info.has_iop.
 
         if info.schema == "grid":
             color = "#4f91b5"
@@ -1867,14 +2231,17 @@ class PSIPGISApp:
             color = "#303f50"
         else:
             color = "#6c9b72"
+        # Ten blok wykonuje tę część tylko wtedy, gdy info.schema == 'grid'.
 
         previous_index = next(
             (index for index, layer in enumerate(self.layers)
              if layer.info.full_name == info.full_name and layer.resolution == resolution),
             None,
         )
+        # Ten blok pobiera geometrię i wartości IOP z tabeli PostGIS.
         if previous_index is not None:
             self.layers.pop(previous_index)
+        # Ten blok wykonuje tę część tylko wtedy, gdy previous_index is not None.
 
         layer = MapLayer(
             info=info,
@@ -1889,23 +2256,31 @@ class PSIPGISApp:
         )
         position = 0 if previous_index is None or move_to_top else previous_index
         self.layers.insert(position, layer)
+        # Ten blok pobiera geometrię i wartości IOP z tabeli PostGIS.
 
         self._refresh_layer_list()
         self.draw_map(fit=fit)
+        # Ten blok pobiera geometrię i wartości IOP z tabeli PostGIS.
 
         status_text = (
             f"Wczytano {info.full_name}: {len(geometries)} obiektów."
             + (f" (limit {MAX_FEATURES})" if len(geometries) == MAX_FEATURES else "")
         )
+        # Ten blok ustawia największą liczbę obiektów pobieranych naraz do podglądu.
         if info.has_iop and iop_min is not None and iop_max is not None:
             status_text += f" Zakres IOP: {iop_min:.4f} do {iop_max:.4f}."
+        # Ten blok wykonuje tę część tylko wtedy, gdy info.has_iop and iop_min is not None and (iop_max is not None).
         self._set_status(status_text)
+        # Ten blok pobiera geometrię i wartości IOP z tabeli PostGIS.
         return layer
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def _layer_tree_key(self, layer):
         if layer.source_path is not None:
             return f"file:{layer.source_path}"
+        # Ten blok sprawdza warunek „layer.source_path is not None” i w razie potrzeby kończy tę czynność.
         return f"layer:{layer.info.schema!r}:{layer.info.table!r}:{layer.resolution}"
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def _make_legend_swatch(self, color):
         image = tk.PhotoImage(
@@ -1913,7 +2288,9 @@ class PSIPGISApp:
         )
         image.put("#777777", to=(0, 0, 12, 12))
         image.put(color, to=(1, 1, 11, 11))
+        # Ten blok tworzy mały obrazek z kolorem legendy.
         return image
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def _iop_legend_entries(self, layer):
         if not layer.info.has_iop:
@@ -1927,8 +2304,10 @@ class PSIPGISApp:
                 "MULTIPOINT": "Punkty",
             }
             return [(layer.color, labels.get(geom_type, "Styl warstwy"))]
+        # Ten blok sprawdza warunek „not layer.info.has_iop” i w razie potrzeby kończy tę czynność.
 
         return self._iop_scale_entries()
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def _iop_scale_entries(self):
         mode = self.iop_color_scale.get()
@@ -1937,34 +2316,46 @@ class PSIPGISApp:
             else (-1.0, -0.50, 0.0, 0.50, 1.0)
         )
         entries = []
+        # Ten blok buduje podziałkę aktywnej skali IOP.
         for value in ticks:
             label = f"{value:+.2f}" if value else "0.00"
             label = label.replace("-", "−").replace(".", ",")
             entries.append((self._iop_color(value, mode), label))
+        # Ten blok buduje podziałkę aktywnej skali IOP dla kolejnych elementów.
         entries.append((self._iop_color(None, mode), "Brak wyniku IOP"))
+        # Ten blok buduje podziałkę aktywnej skali IOP.
         return entries
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def _refresh_layer_list(self):
         selected = self.layer_list.selection()
         selected_key = selected[0] if selected else None
+        # Ten blok odbudowuje drzewo, zachowując zaznaczenie i rozwinięcie legend.
         if selected_key and self.layer_list.parent(selected_key):
             selected_key = self.layer_list.parent(selected_key)
+        # Ten blok wykonuje tę część tylko wtedy, gdy selected_key and self.layer_list.parent(selected_key).
         open_states = {
             iid: self.layer_list.item(iid, "open")
             for iid in self.layer_list.get_children("")
         }
+        # Ten blok odbudowuje drzewo, zachowując zaznaczenie i rozwinięcie legend.
 
         children = self.layer_list.get_children("")
+        # Ten blok odbudowuje drzewo, zachowując zaznaczenie i rozwinięcie legend.
         if children:
             self.layer_list.delete(*children)
+        # Ten blok wykonuje tę część tylko wtedy, gdy children.
 
         self._legend_images = []
+        # Ten blok odbudowuje drzewo, zachowując zaznaczenie i rozwinięcie legend.
 
         for layer in self.layers:
             iid = self._layer_tree_key(layer)
             open_state = open_states.get(iid, True)
+            # Ten blok odbudowuje drzewo, zachowując zaznaczenie i rozwinięcie legend.
 
             marker = "●" if layer.visible else "○"
+            # Ten blok odbudowuje drzewo, zachowując zaznaczenie i rozwinięcie legend.
 
             self.layer_list.insert(
                 "", tk.END,
@@ -1972,6 +2363,7 @@ class PSIPGISApp:
                 text=f"{marker}  {layer.display_name}",
                 open=open_state
             )
+            # Ten blok odbudowuje drzewo, zachowując zaznaczenie i rozwinięcie legend.
 
             for color, label in self._iop_legend_entries(layer):
                 image = self._make_legend_swatch(color)
@@ -1983,105 +2375,141 @@ class PSIPGISApp:
                     image=image,
                     tags=("legend",)
                 )
+            # Ten blok odbudowuje drzewo, zachowując zaznaczenie i rozwinięcie legend dla kolejnych elementów.
 
         if selected_key and self.layer_list.exists(selected_key):
             self.layer_list.selection_set(selected_key)
             self.layer_list.focus(selected_key)
+        # Ten blok wykonuje tę część tylko wtedy, gdy selected_key and self.layer_list.exists(selected_key).
 
     def _layer_index_for_tree_item(self, iid):
         if not iid:
             return None
+        # Ten blok sprawdza warunek „not iid” i w razie potrzeby kończy tę czynność.
         key = self.layer_list.parent(iid) or iid
+        # Ten blok łączy wiersz drzewa z obiektem warstwy.
         return next(
             (index for index, layer in enumerate(self.layers)
              if self._layer_tree_key(layer) == key),
             None,
         )
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def move_selected_layer(self, offset):
         source = self._selected_layer_index()
+        # Ten blok przesuwa zaznaczoną warstwę o podaną liczbę pozycji.
         if source is not None:
             self._move_layer(source, source + offset)
+        # Ten blok wykonuje tę część tylko wtedy, gdy source is not None.
 
     def _move_layer(self, source, destination):
         if source == destination or not 0 <= destination < len(self.layers):
             return
+        # Ten blok sprawdza warunek „source == destination or not 0 <= destination < len(self.layers)” i w razie potrzeby kończy tę czynność.
         layer = self.layers.pop(source)
         self.layers.insert(destination, layer)
         self._refresh_layer_list()
         self.layer_list.see(self._layer_tree_key(layer))
         self.draw_map(fit=False)
+        # Ten blok zmienia kolejność warstw i odświeża renderowanie.
 
     def _start_layer_drag(self, event):
         iid = self.layer_list.identify_row(event.y)
         self._layer_drag = None
+        # Ten blok zapamiętuje przeciąganą warstwę.
         if (
             iid and not self.layer_list.parent(iid)
             and not self.layer_list.identify_element(event.x, event.y).endswith("indicator")
         ):
             self._layer_drag = (iid, event.y)
+        # Ten blok wykonuje tę część tylko wtedy, gdy iid and (not self.layer_list.parent(iid)) and (not self.layer_list.identify_element(event.x, event.y).endswith('indicator')).
 
     def _drag_layer(self, event):
         if self._layer_drag is None or abs(event.y - self._layer_drag[1]) < 5:
             return
+        # Ten blok sprawdza warunek „self._layer_drag is None or abs(event.y - self._layer_drag[1]) < 5” i w razie potrzeby kończy tę czynność.
         self.layer_list.configure(cursor="fleur")
+        # Ten blok obsługuje ruch podczas przeciągania i przewijanie listy.
         if event.y < 15:
             self.layer_list.yview_scroll(-1, "units")
         elif event.y > self.layer_list.winfo_height() - 15:
             self.layer_list.yview_scroll(1, "units")
+        # Ten blok wykonuje tę część tylko wtedy, gdy event.y < 15.
         return "break"
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def _drop_layer(self, event):
         drag, self._layer_drag = self._layer_drag, None
         self.layer_list.configure(cursor="")
+        # Ten blok przenosi warstwę na pozycję wskazaną przy puszczeniu myszy.
         if drag is None or abs(event.y - drag[1]) < 5:
             return
+        # Ten blok sprawdza warunek „drag is None or abs(event.y - drag[1]) < 5” i w razie potrzeby kończy tę czynność.
         source = self._layer_index_for_tree_item(drag[0])
         target = self._layer_index_for_tree_item(self.layer_list.identify_row(event.y))
+        # Ten blok przenosi warstwę na pozycję wskazaną przy puszczeniu myszy.
         if source is not None:
             if target is None:
                 target = 0 if event.y <= 0 else len(self.layers) - 1
             self.layer_list.selection_set(drag[0])
             self._move_layer(source, target)
+        # Ten blok wykonuje tę część tylko wtedy, gdy source is not None.
         return "break"
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def _selected_layer_index(self):
         selection = self.layer_list.selection()
+        # Ten blok ustala indeks zaznaczonej warstwy.
         if not selection:
             return None
+        # Ten blok sprawdza warunek „not selection” i w razie potrzeby kończy tę czynność.
         return self._layer_index_for_tree_item(selection[0])
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def _on_layer_tree_double_click(self, event):
         iid = self.layer_list.identify_row(event.y)
+        # Ten blok przełącza widoczność warstwy dwuklikiem.
         if not iid:
             return "break"
+        # Ten blok sprawdza warunek „not iid” i w razie potrzeby kończy tę czynność.
 
         index = self._layer_index_for_tree_item(iid)
+        # Ten blok przełącza widoczność warstwy dwuklikiem.
         if index is None or self.layer_list.parent(iid):
             return "break"
+        # Ten blok sprawdza warunek „index is None or self.layer_list.parent(iid)” i w razie potrzeby kończy tę czynność.
 
         self.layer_list.selection_set(iid)
         self.toggle_selected_layer()
+        # Ten blok przełącza widoczność warstwy dwuklikiem.
         return "break"
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def show_layer_context_menu(self, event):
         iid = self.layer_list.identify_row(event.y)
+        # Ten blok tworzy menu prawego przycisku dla wybranej warstwy.
         if not iid:
             return "break"
+        # Ten blok sprawdza warunek „not iid” i w razie potrzeby kończy tę czynność.
 
         index = self._layer_index_for_tree_item(iid)
+        # Ten blok tworzy menu prawego przycisku dla wybranej warstwy.
         if index is None:
             return "break"
+        # Ten blok sprawdza warunek „index is None” i w razie potrzeby kończy tę czynność.
 
         self.layer_list.selection_set(iid)
         self.layer_list.focus(iid)
+        # Ten blok tworzy menu prawego przycisku dla wybranej warstwy.
 
         layer = self.layers[index]
         menu = tk.Menu(self.root, tearoff=0)
+        # Ten blok tworzy rozwijane menu.
 
         if layer.editable_points:
             menu.add_command(label="Dodaj punkt", command=lambda: self._start_point_capture(layer))
             menu.add_separator()
+        # Ten blok dodaje opcję „Dodaj punkt” i ustawia, co ma się stać po kliknięciu.
 
         if layer.info.has_iop:
             menu.add_command(
@@ -2090,6 +2518,7 @@ class PSIPGISApp:
             )
             menu.add_command(label="Edytuj styl", command=self.show_iop_style_dialog)
             menu.add_separator()
+        # Ten blok dodaje opcję „Wskaźnik IOP” i ustawia, co ma się stać po kliknięciu.
 
         menu.add_command(
             label="Przybliż do warstwy",
@@ -2099,6 +2528,7 @@ class PSIPGISApp:
             label="Właściwości",
             command=self.show_selected_layer_properties
         )
+        # Ten blok dodaje opcję „Przybliż do warstwy” i ustawia, co ma się stać po kliknięciu; dodaje opcję „Właściwości” i ustawia, co ma się stać po kliknięciu.
 
         export_menu = tk.Menu(menu, tearoff=False)
         export_menu.add_command(
@@ -2108,28 +2538,34 @@ class PSIPGISApp:
             label="Zapisz jako GeoJSON…", command=lambda: self.export_geojson_dialog(layer)
         )
         menu.add_cascade(label="Eksportuj", menu=export_menu)
+        # Ten blok dodaje opcję „Zapisz jako SHP…” i ustawia, co ma się stać po kliknięciu; dodaje opcję „Zapisz jako GeoJSON…” i ustawia, co ma się stać po kliknięciu.
 
         try:
             menu.tk_popup(event.x_root, event.y_root)
         finally:
             menu.grab_release()
+        # Ten blok próbuje wykonać operację, a w razie błędu obsługuje problem w części except.
 
         return "break"
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     def show_iop_style_dialog(self):
         window = tk.Toplevel(self.root)
         window.title("Edytuj styl IOP")
         window.transient(self.root)
         window.resizable(False, False)
+        # Ten blok pokazuje wybór skali barw IOP.
 
         frame = ttk.Frame(window, padding=16)
         frame.pack(fill=tk.BOTH, expand=True)
         ttk.Label(frame, text="Skala barw IOP").pack(anchor=tk.W, pady=(0, 8))
         selection = tk.StringVar(master=window, value=self.iop_color_scale.get())
+        # Ten blok wyświetla napis „Skala barw IOP”.
 
         def apply():
             self.iop_color_scale.set(selection.get())
             self._update_iop_color_scale()
+            # Ten blok zatwierdza wybraną skalę kolorowania.
 
         for mode, label in (
             ("reference", "Referencyjna −1…+1"),
@@ -2139,16 +2575,20 @@ class PSIPGISApp:
                 frame, text=label, value=mode, variable=selection,
                 command=apply,
             ).pack(anchor=tk.W)
+        # Ten blok pokazuje wybór skali barw IOP dla kolejnych elementów.
 
         ttk.Button(frame, text="Zamknij", command=window.destroy).pack(
             anchor=tk.E, pady=(12, 0)
         )
+        # Ten blok dodaje przycisk „Zamknij” i ustawia jego działanie.
         window.bind("<Escape>", lambda event: window.destroy())
         window.wait_visibility()
         window.grab_set()
+        # Ten blok dodaje opcję „Zamknij” i ustawia, co ma się stać po kliknięciu.
 
     def show_iop_dialog(self, layer_index):
         layer = self.layers[layer_index]
+        # Ten blok obsługuje wagi K1–K4 oraz przeliczanie IOP.
 
         window = tk.Toplevel(self.root)
         window.title("Wskaźnik IOP")
@@ -2156,14 +2596,17 @@ class PSIPGISApp:
         window.resizable(False, False)
         window.configure(bg=self.palette["bg"])
         window.transient(self.root)
+        # Ten blok obsługuje wagi K1–K4 oraz przeliczanie IOP.
 
         bg = self.palette["bg"]
         panel = self.palette["panel"]
         fg = self.palette["text"]
         muted = self.palette["muted"]
+        # Ten blok obsługuje wagi K1–K4 oraz przeliczanie IOP.
 
         frame = tk.Frame(window, bg=bg, padx=22, pady=18)
         frame.pack(fill=tk.BOTH, expand=True)
+        # Ten blok umieszcza przygotowany panel w oknie.
 
         tk.Label(
             frame,
@@ -2171,6 +2614,7 @@ class PSIPGISApp:
             bg=bg, fg=fg,
             font=("Segoe UI", 13, "bold")
         ).pack(anchor="w", pady=(0, 5))
+        # Ten blok wyświetla napis „KONFIGURACJA WSKAŹNIKA IOP”.
 
         tk.Label(
             frame,
@@ -2179,14 +2623,15 @@ class PSIPGISApp:
             font=("Segoe UI", 9),
             wraplength=360
         ).pack(anchor="w", pady=(0, 18))
+        # Ten blok obsługuje wagi K1–K4 oraz przeliczanie IOP.
 
         defaults = [1.6, 1.2, 0.8, 0.4]
+        # Ten blok obsługuje wagi K1–K4 oraz przeliczanie IOP.
 
-        # Wagi przypisane do konkretnej instancji warstwy.
-        # Nowo dodana warstwa zawsze zaczyna od warto?ci domy?lnych.
         initial_values = list(
             getattr(layer, "_iop_weights", defaults)
         )
+        # Ten blok obsługuje wagi K1–K4 oraz przeliczanie IOP.
 
         if (
             len(initial_values) != 4
@@ -2194,9 +2639,11 @@ class PSIPGISApp:
             or sum(initial_values) <= 0
         ):
             initial_values = defaults.copy()
+        # Ten blok wykonuje tę część tylko wtedy, gdy len(initial_values) != 4 or any((not 0.0 <= float(v) <= 2.0 for v in initial_values)) or sum(initial_values) <= 0.
 
         variables = []
         value_labels = []
+        # Ten blok obsługuje wagi K1–K4 oraz przeliczanie IOP.
 
         sum_label = tk.Label(
             frame,
@@ -2206,17 +2653,21 @@ class PSIPGISApp:
             padx=10, pady=10
         )
         sum_label.pack(fill=tk.X, pady=(12, 15))
+        # Ten blok wyświetla napis „Suma wag: 4.0”.
 
         def update_sum(*args):
             total = sum(v.get() for v in variables)
             sum_label.config(text=f"Suma wag: {total:.1f}")
+            # Ten blok odświeża pokazywaną sumę wag K1–K4.
 
             for i, variable in enumerate(variables):
                 value_labels[i].config(text=f"{variable.get():.1f}")
+            # Ten blok odświeża pokazywaną sumę wag K1–K4 dla kolejnych elementów.
 
         for i, default in enumerate(initial_values):
             row = tk.Frame(frame, bg=bg)
             row.pack(fill=tk.X, pady=8)
+            # Ten blok obsługuje wagi K1–K4 oraz przeliczanie IOP.
 
             tk.Label(
                 row,
@@ -2224,9 +2675,11 @@ class PSIPGISApp:
                 bg=bg, fg=fg,
                 font=("Segoe UI", 10, "bold")
             ).pack(side=tk.LEFT)
+            # Ten blok obsługuje wagi K1–K4 oraz przeliczanie IOP.
 
             variable = tk.DoubleVar(value=default)
             variables.append(variable)
+            # Ten blok obsługuje wagi K1–K4 oraz przeliczanie IOP.
 
             value_label = tk.Label(
                 row,
@@ -2237,6 +2690,7 @@ class PSIPGISApp:
             )
             value_label.pack(side=tk.RIGHT)
             value_labels.append(value_label)
+            # Ten blok obsługuje wagi K1–K4 oraz przeliczanie IOP.
 
             scale = tk.Scale(
                 frame,
@@ -2255,22 +2709,27 @@ class PSIPGISApp:
                 length=350
             )
             scale.pack(fill=tk.X)
+            # Ten blok obsługuje wagi K1–K4 oraz przeliczanie IOP.
 
-        # Od?wie? sum? i warto?ci od razu po otwarciu okna.
         update_sum()
+        # Ten blok obsługuje wagi K1–K4 oraz przeliczanie IOP.
 
         def reset_values():
             for variable, value in zip(variables, defaults):
                 variable.set(value)
+            # Ten blok przywraca domyślne wartości suwaków wag dla kolejnych elementów.
             update_sum()
+            # Ten blok przywraca domyślne wartości suwaków wag.
 
         def save_weights():
             import json
             import subprocess
             import sys
             from pathlib import Path
+            # Ten blok wczytuje biblioteki potrzebne w dalszej części pliku.
 
             total = sum(v.get() for v in variables)
+            # Ten blok zapisuje ustawienia wag i uruchamia przeliczenie IOP.
 
             if total <= 0:
                 messagebox.showwarning(
@@ -2279,6 +2738,7 @@ class PSIPGISApp:
                     parent=window
                 )
                 return
+            # Ten blok sprawdza warunek „total <= 0” i w razie potrzeby kończy tę czynność.
             if any(v.get() < 0 for v in variables):
                 messagebox.showwarning(
                     "Nieprawid?owe wagi",
@@ -2286,17 +2746,21 @@ class PSIPGISApp:
                     parent=window
                 )
                 return
+            # Ten blok sprawdza warunek „any((v.get() < 0 for v in variables))” i w razie potrzeby kończy tę czynność.
 
             root_dir = Path(__file__).resolve().parents[1]
             config_path = root_dir / "config" / "iop_config.json"
             script_path = root_dir / "scripts" / "run_iop.py"
             sql_path = root_dir / "scripts" / "create_iop_color_layers.sql"
+            # Ten blok zapisuje ustawienia wag i uruchamia przeliczenie IOP.
 
             old_config = config_path.read_text(encoding="utf-8")
             calculation_done = False
+            # Ten blok zapisuje ustawienia wag i uruchamia przeliczenie IOP.
 
             try:
                 config = json.loads(old_config)
+                # Ten blok zapisuje ustawienia wag i uruchamia przeliczenie IOP.
 
                 config["weights"] = {
                     "k_land": variables[0].get(),
@@ -2304,6 +2768,7 @@ class PSIPGISApp:
                     "k_roads": variables[2].get(),
                     "k_buildings": variables[3].get()
                 }
+                # Ten blok zapisuje ustawienia wag i uruchamia przeliczenie IOP.
 
                 temp_path = config_path.with_suffix(".json.tmp")
                 temp_path.write_text(
@@ -2311,9 +2776,11 @@ class PSIPGISApp:
                     encoding="utf-8"
                 )
                 temp_path.replace(config_path)
+                # Ten blok zapisuje ustawienia wag i uruchamia przeliczenie IOP.
 
                 self._set_status("IOP: przeliczanie 143 heksagon?w...")
                 window.update_idletasks()
+                # Ten blok zapisuje ustawienia wag i uruchamia przeliczenie IOP.
 
                 result = subprocess.run(
                     [sys.executable, str(script_path), "--replace"],
@@ -2324,6 +2791,7 @@ class PSIPGISApp:
                     errors="replace",
                     timeout=300
                 )
+                # Ten blok uruchamia potrzebny skrypt jako osobny proces.
 
                 if result.returncode != 0:
                     raise RuntimeError(
@@ -2332,20 +2800,25 @@ class PSIPGISApp:
                         + "\n"
                         + result.stderr[-5000:]
                     )
+                # Ten blok sprawdza warunek „result.returncode != 0” i zgłasza błąd, gdy dane nie pasują.
 
                 calculation_done = True
+                # Ten blok zapisuje ustawienia wag i uruchamia przeliczenie IOP.
 
                 self._set_status("IOP: aktualizacja warstw kolorystycznych...")
                 window.update_idletasks()
+                # Ten blok zapisuje ustawienia wag i uruchamia przeliczenie IOP.
 
                 sql_text = sql_path.read_text(encoding="utf-8")
+                # Ten blok zapisuje ustawienia wag i uruchamia przeliczenie IOP.
 
                 with self._connect() as conn:
                     with conn.cursor() as cur:
                         cur.execute(sql_text)
+                # Ten blok otwiera połączenie z bazą i wykonuje w nim zapytania.
 
-                # Zachowaj ustawienia ka?dej istniej?cej warstwy IOP.
                 layer._iop_weights = [v.get() for v in variables]
+                # Ten blok zapisuje ustawienia wag i uruchamia przeliczenie IOP.
 
                 loaded_iop = [
                     (
@@ -2358,14 +2831,14 @@ class PSIPGISApp:
                     for item in self.layers
                     if item.info.has_iop
                 ]
+                # Ten blok liczy końcowy IOP ze składowych i podanych wag.
 
-                # Od?wie? katalog tabel PostGIS.
                 if not self.refresh_layer_catalog(show_errors=False):
                     raise RuntimeError(
                         "Nie uda?o si? od?wie?y? katalogu warstw PostGIS."
                     )
+                # Ten blok sprawdza warunek „not self.refresh_layer_catalog(show_errors=False)” i zgłasza błąd, gdy dane nie pasują.
 
-                # Ponownie wczytaj dotychczasowe warstwy IOP.
                 for schema, table, resolution, was_visible, saved_weights in loaded_iop:
                     info = next(
                         (
@@ -2374,9 +2847,11 @@ class PSIPGISApp:
                         ),
                         None
                     )
+                    # Ten blok zapisuje ustawienia wag i uruchamia przeliczenie IOP.
 
                     if info is None:
                         continue
+                    # Ten blok wykonuje tę część tylko wtedy, gdy info is None.
 
                     self._load_layer(
                         info,
@@ -2384,6 +2859,7 @@ class PSIPGISApp:
                         fit=False,
                         show_errors=False
                     )
+                    # Ten blok zapisuje ustawienia wag i uruchamia przeliczenie IOP.
 
                     for loaded in self.layers:
                         if (
@@ -2393,13 +2869,16 @@ class PSIPGISApp:
                         ):
                             loaded.visible = was_visible
                             loaded._iop_weights = list(saved_weights)
+                    # Ten blok zapisuje ustawienia wag i uruchamia przeliczenie IOP dla kolejnych elementów.
 
                 self._refresh_layer_list()
                 self.draw_map(fit=False)
+                # Ten blok zapisuje ustawienia wag i uruchamia przeliczenie IOP.
 
                 self._set_status(
                     f"IOP przeliczony poprawnie. Suma wag: {total:.1f}."
                 )
+                # Ten blok zapisuje ustawienia wag i uruchamia przeliczenie IOP.
 
                 messagebox.showinfo(
                     "IOP - zako\u0144czono",
@@ -2412,23 +2891,29 @@ class PSIPGISApp:
                     "Mapa zosta\u0142a od\u015bwie\u017cona.",
                     parent=window
                 )
+                # Ten blok zapisuje ustawienia wag i uruchamia przeliczenie IOP.
 
                 window.destroy()
+                # Ten blok zapisuje ustawienia wag i uruchamia przeliczenie IOP.
 
             except Exception as exc:
                 if not calculation_done:
                     config_path.write_text(old_config, encoding="utf-8")
+                # Ten blok wykonuje tę część tylko wtedy, gdy not calculation_done.
 
                 self._set_status("B??d podczas przeliczania IOP.")
+                # Ten blok zapisuje ustawienia wag i uruchamia przeliczenie IOP.
 
                 messagebox.showerror(
                     "B??d przeliczania IOP",
                     str(exc),
                     parent=window
                 )
+                # Ten blok zapisuje ustawienia wag i uruchamia przeliczenie IOP.
 
         buttons = tk.Frame(frame, bg=bg)
         buttons.pack(fill=tk.X, pady=(10, 0))
+        # Ten blok obsługuje wagi K1–K4 oraz przeliczanie IOP.
 
         tk.Button(
             buttons,
@@ -2440,6 +2925,7 @@ class PSIPGISApp:
             relief=tk.FLAT,
             padx=10, pady=8
         ).pack(side=tk.LEFT)
+        # Ten blok dodaje przycisk „Przywróć domyślne” i ustawia jego działanie.
 
         tk.Button(
             buttons,
@@ -2451,6 +2937,7 @@ class PSIPGISApp:
             relief=tk.FLAT,
             padx=18, pady=8
         ).pack(side=tk.RIGHT, padx=(0, 8))
+        # Ten blok dodaje przycisk „Zapisz” i ustawia jego działanie.
 
         tk.Button(
             buttons,
@@ -2462,6 +2949,7 @@ class PSIPGISApp:
             relief=tk.FLAT,
             padx=18, pady=8
         ).pack(side=tk.RIGHT)
+        # Ten blok dodaje przycisk „Zamknij” i ustawia jego działanie.
 
         tk.Label(
             frame,
@@ -2471,11 +2959,14 @@ class PSIPGISApp:
             wraplength=350,
             justify=tk.LEFT
         ).pack(anchor="w", pady=(15, 0))
+        # Ten blok wyświetla napis „Zmiana wag jest obecnie podglądem. Przeliczanie danych dodamy w kolejnym etapie.”.
 
         window.grab_set()
         window.focus_force()
+        # Ten blok obsługuje wagi K1–K4 oraz przeliczanie IOP.
     def zoom_to_full_extent(self):
         bounds = []
+        # Ten blok dopasowuje zasięg mapy do wszystkich widocznych warstw.
 
         for layer in self.layers:
             if not getattr(layer, "visible", True):
@@ -2486,47 +2977,59 @@ class PSIPGISApp:
                     continue
 
                 bounds.append(geom.bounds)
+        # Ten blok dopasowuje zasięg mapy do wszystkich widocznych warstw dla kolejnych elementów.
 
         if not bounds:
             self._set_status("Brak widocznych warstw.")
             return
+        # Ten blok sprawdza warunek „not bounds” i w razie potrzeby kończy tę czynność.
 
         minx = min(b[0] for b in bounds)
         miny = min(b[1] for b in bounds)
         maxx = max(b[2] for b in bounds)
         maxy = max(b[3] for b in bounds)
+        # Ten blok dopasowuje zasięg mapy do wszystkich widocznych warstw.
 
         padding = max(maxx - minx, maxy - miny, 0.000001) * 0.04
+        # Ten blok dopasowuje zasięg mapy do wszystkich widocznych warstw.
 
         self.ax.set_xlim(minx - padding, maxx + padding)
         self.ax.set_ylim(miny - padding, maxy + padding)
         self.ax.set_aspect("auto")
+        # Ten blok ustawia obszar widoczny na mapie.
 
         self.canvas.draw_idle()
         self._set_status("Dopasowano widok do wszystkich widocznych warstw.")
+        # Ten blok dopasowuje zasięg mapy do wszystkich widocznych warstw.
     def zoom_to_selected_layer(self):
         idx = self._selected_layer_index()
+        # Ten blok ustawia widok według granic zaznaczonej warstwy.
         if idx is None or idx >= len(self.layers):
             return
+        # Ten blok sprawdza warunek „idx is None or idx >= len(self.layers)” i w razie potrzeby kończy tę czynność.
 
         layer = self.layers[idx]
         bounds = [
             geom.bounds for geom in layer.geometries
             if geom is not None and not geom.is_empty
         ]
+        # Ten blok ustawia widok według granic zaznaczonej warstwy.
 
         if not bounds:
             self._set_status("Warstwa nie zawiera geometrii.")
             return
+        # Ten blok sprawdza warunek „not bounds” i w razie potrzeby kończy tę czynność.
 
         minx = min(b[0] for b in bounds)
         miny = min(b[1] for b in bounds)
         maxx = max(b[2] for b in bounds)
         maxy = max(b[3] for b in bounds)
+        # Ten blok ustawia widok według granic zaznaczonej warstwy.
 
         dx = maxx - minx
         dy = maxy - miny
         pad = max(dx, dy, 1.0) * 0.005
+        # Ten blok ustawia widok według granic zaznaczonej warstwy.
 
         self.ax.set_xlim(minx - pad, maxx + pad)
         self.ax.set_ylim(miny - pad, maxy + pad)
@@ -2536,21 +3039,27 @@ class PSIPGISApp:
         self._set_status(
             f"Przybli\u017cono do warstwy: {layer.display_name}."
         )
+        # Ten blok ustawia obszar widoczny na mapie.
 
     def show_selected_layer_properties(self):
         idx = self._selected_layer_index()
+        # Ten blok pokazuje metadane zaznaczonej warstwy.
         if idx is None or idx >= len(self.layers):
             return
+        # Ten blok sprawdza warunek „idx is None or idx >= len(self.layers)” i w razie potrzeby kończy tę czynność.
 
         layer = self.layers[idx]
         info = layer.info
+        # Ten blok pokazuje metadane zaznaczonej warstwy.
 
         def attr(obj, *names, default="\u2014"):
             for name in names:
                 value = getattr(obj, name, None)
                 if value is not None:
                     return value
+            # Ten blok zwraca pierwszy dostępny atrybut obiektu lub wartość domyślną dla kolejnych elementów.
             return default
+            # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
         details = [
             ("Nazwa", attr(layer, "display_name")),
@@ -2568,9 +3077,11 @@ class PSIPGISApp:
             ("Widoczno\u015b\u0107",
              "Tak" if layer.visible else "Nie"),
         ]
+        # Ten blok pokazuje metadane zaznaczonej warstwy.
 
         if layer.source_path is not None:
             details.insert(1, ("Plik", str(layer.source_path)))
+        # Ten blok wykonuje tę część tylko wtedy, gdy layer.source_path is not None.
 
         if layer.feature_colors is not None:
             details.append((
@@ -2581,6 +3092,7 @@ class PSIPGISApp:
                     else "brak wartości"
                 ),
             ))
+        # Ten blok wykonuje tę część tylko wtedy, gdy layer.feature_colors is not None.
 
         message = "\n".join(
             f"{label}: {value}" for label, value in details
@@ -2590,6 +3102,7 @@ class PSIPGISApp:
             message,
             parent=self.root
         )
+        # Ten blok pokazuje metadane zaznaczonej warstwy.
 
     def _searchable_attributes(self, info):
         with closing(self._connect()) as conn, conn.cursor() as cur:
@@ -2604,6 +3117,7 @@ class PSIPGISApp:
                 (info.schema, info.table),
             )
             return dict(cur.fetchall())
+        # Ten blok otwiera połączenie z bazą i wykonuje w nim zapytania.
 
     def _attribute_values(self, layer, field):
         if layer.attribute_rows is not None:
@@ -2611,6 +3125,7 @@ class PSIPGISApp:
                 str(row[field]) for row in layer.attribute_rows
                 if row.get(field) is not None and row[field] != ""
             })[:201]
+        # Ten blok sprawdza warunek „layer.attribute_rows is not None” i w razie potrzeby kończy tę czynność.
 
         info = layer.info
         query = sql.SQL("""
@@ -2623,16 +3138,20 @@ class PSIPGISApp:
             table=sql.Identifier(info.table), geom=sql.Identifier(info.geom_column),
         )
         params = []
+        # Ten blok pobiera różne wartości wybranego pola.
         if layer.resolution is not None and info.has_resolution:
             query += sql.SQL(" AND resolution = %s")
             params.append(layer.resolution)
+        # Ten blok wykonuje tę część tylko wtedy, gdy layer.resolution is not None and info.has_resolution.
         with closing(self._connect()) as conn, conn.cursor() as cur:
             cur.execute(query + sql.SQL(" ORDER BY 1 LIMIT 201"), params)
             return [value for (value,) in cur.fetchall()]
+        # Ten blok otwiera połączenie z bazą i wykonuje w nim zapytania.
 
     def _find_attribute_matches(self, layer, field, field_type, term):
         info = layer.info
         numeric = field_type in {"int2", "int4", "int8", "numeric", "float4", "float8"}
+        # Ten blok wyszukuje zgodne wartości i odpowiadające im geometrie.
         if numeric:
             try:
                 number = Decimal(term.replace(",", "."))
@@ -2640,6 +3159,7 @@ class PSIPGISApp:
                     raise InvalidOperation
             except InvalidOperation:
                 raise ValueError("Wpisz poprawną wartość liczbową.") from None
+        # Ten blok sprawdza warunek „numeric” i zgłasza błąd, gdy dane nie pasują.
 
         if layer.attribute_rows is not None:
             matches = []
@@ -2653,14 +3173,17 @@ class PSIPGISApp:
                     if len(matches) == 101:
                         break
             return matches
+        # Ten blok sprawdza warunek „layer.attribute_rows is not None” i w razie potrzeby kończy tę czynność.
 
         column = sql.Identifier(field)
+        # Ten blok wyszukuje zgodne wartości i odpowiadające im geometrie.
         if numeric:
             predicate = sql.SQL("{} = %s").format(column)
             params = [number]
         else:
             predicate = sql.SQL("strpos(lower({}::text), lower(%s)) > 0").format(column)
             params = [term]
+        # Ten blok wykonuje tę część tylko wtedy, gdy numeric.
 
         query = sql.SQL("""
             SELECT {column}::text, ST_AsBinary(ST_Transform({geom}, 4326))
@@ -2671,21 +3194,27 @@ class PSIPGISApp:
             schema=sql.Identifier(info.schema), table=sql.Identifier(info.table),
             predicate=predicate,
         )
+        # Ten blok wyszukuje zgodne wartości i odpowiadające im geometrie.
         if layer.resolution is not None and info.has_resolution:
             query += sql.SQL(" AND resolution = %s")
             params.append(layer.resolution)
+        # Ten blok wykonuje tę część tylko wtedy, gdy layer.resolution is not None and info.has_resolution.
 
         with closing(self._connect()) as conn, conn.cursor() as cur:
             cur.execute(query + sql.SQL(" LIMIT 101"), params)
             return [(label, wkb.loads(bytes(geometry))) for label, geometry in cur.fetchall()]
+        # Ten blok otwiera połączenie z bazą i wykonuje w nim zapytania.
 
     def show_attribute_search(self):
         index = self._selected_layer_index()
+        # Ten blok buduje i obsługuje okno wyszukiwania po atrybucie.
         if index is None:
             messagebox.showinfo("Szukaj po atrybucie", "Najpierw zaznacz warstwę.", parent=self.root)
             return
+        # Ten blok sprawdza warunek „index is None” i w razie potrzeby kończy tę czynność.
 
         layer = self.layers[index]
+        # Ten blok buduje i obsługuje okno wyszukiwania po atrybucie.
         try:
             fields = layer.attribute_types
             if fields is None:
@@ -2693,9 +3222,11 @@ class PSIPGISApp:
         except psycopg2.Error as error:
             messagebox.showerror("Nie udało się pobrać atrybutów", str(error), parent=self.root)
             return
+        # Ten blok próbuje wykonać operację, a w razie błędu obsługuje problem w części except.
         if not fields:
             messagebox.showinfo("Szukaj po atrybucie", "Warstwa nie ma pól do wyszukania.", parent=self.root)
             return
+        # Ten blok sprawdza warunek „not fields” i w razie potrzeby kończy tę czynność.
 
         window = tk.Toplevel(self.root)
         window.title("Szukaj po atrybucie")
@@ -2704,6 +3235,7 @@ class PSIPGISApp:
         frame.pack(fill=tk.BOTH, expand=True)
         frame.columnconfigure(1, weight=1)
         frame.rowconfigure(4, weight=1)
+        # Ten blok umieszcza przygotowany panel w oknie.
 
         ttk.Label(frame, text=layer.display_name).grid(row=0, columnspan=3, sticky="w", pady=(0, 8))
         ttk.Label(frame, text="Atrybut").grid(row=1, column=0, sticky="w", padx=(0, 8))
@@ -2715,6 +3247,7 @@ class PSIPGISApp:
         term.grid(row=2, column=1, sticky="ew")
         status = ttk.Label(frame, text="Wybierz pole i wpisz szukaną wartość.")
         status.grid(row=3, columnspan=3, sticky="w", pady=(8, 4))
+        # Ten blok wyświetla napis „Atrybut”; wyświetla napis „Wartość”.
 
         results = ttk.Treeview(frame, columns=("value",), show="headings", height=8, selectmode="browse")
         results.heading("value", text="Wyniki")
@@ -2723,11 +3256,14 @@ class PSIPGISApp:
         scroll.grid(row=4, column=2, sticky="ns")
         results.configure(yscrollcommand=scroll.set)
         matches = []
+        # Ten blok tworzy listę z wierszami do pokazywania warstw lub wyników.
 
         suggestions = {}
+        # Ten blok buduje i obsługuje okno wyszukiwania po atrybucie.
 
         def load_values():
             attribute = field.get()
+            # Ten blok pobiera i buforuje listę wartości wybranego atrybutu.
             if attribute not in suggestions:
                 try:
                     suggestions[attribute] = self._attribute_values(layer, attribute)
@@ -2735,54 +3271,70 @@ class PSIPGISApp:
                     term.configure(values=())
                     status.configure(text="Nie udało się pobrać listy. Możesz wpisać wartość.")
                     return
+            # Ten blok wykonuje tę część tylko wtedy, gdy attribute not in suggestions.
             values = suggestions[attribute]
             term.configure(values=values[:200])
+            # Ten blok pobiera i buforuje listę wartości wybranego atrybutu.
             if len(values) > 200:
                 message = "Lista pokazuje 200 wartości. Możesz wpisać inną."
             elif values:
                 message = "Wybierz wartość z listy lub wpisz ją ręcznie."
             else:
                 message = "To pole nie ma dostępnych wartości."
+            # Ten blok wykonuje tę część tylko wtedy, gdy len(values) > 200.
             status.configure(text=message)
+            # Ten blok pobiera i buforuje listę wartości wybranego atrybutu.
 
         def change_attribute(_event=None):
             term.set("")
             matches.clear()
             results.delete(*results.get_children())
             load_values()
+            # Ten blok czyści wyniki i wczytuje listę wartości nowego pola.
 
         def search(_event=None):
             matches.clear()
             results.delete(*results.get_children())
             value = term.get().strip()
+            # Ten blok pobiera i wyświetla dopasowania atrybutu.
             if not value:
                 status.configure(text="Wpisz szukaną wartość.")
                 return
+            # Ten blok sprawdza warunek „not value” i w razie potrzeby kończy tę czynność.
             try:
                 found = self._find_attribute_matches(layer, field.get(), fields[field.get()], value)
             except (ValueError, psycopg2.Error) as error:
                 status.configure(text="Wyszukiwanie nie powiodło się.")
                 messagebox.showerror("Szukaj po atrybucie", str(error), parent=window)
                 return
+            # Ten blok próbuje wykonać operację, a w razie błędu obsługuje problem w części except.
             matches.extend(found[:100])
+            # Ten blok pobiera i wyświetla dopasowania atrybutu.
             for index, (label, _) in enumerate(matches):
                 results.insert("", tk.END, iid=str(index), values=(label,))
+            # Ten blok pobiera i wyświetla dopasowania atrybutu dla kolejnych elementów.
             if matches:
                 results.selection_set("0")
                 results.focus("0")
+            # Ten blok wykonuje tę część tylko wtedy, gdy matches.
             if len(found) > 100:
                 message = "Pokazano pierwsze 100 wyników. Zawęź wyszukiwanie."
             else:
                 message = f"Liczba wyników: {len(matches)}" if matches else "Brak wyników."
+            # Ten blok wykonuje tę część tylko wtedy, gdy len(found) > 100.
             status.configure(text=message)
+            # Ten blok pobiera i wyświetla dopasowania atrybutu.
 
         def show_result(_event=None):
             selected = results.selection()
+            # Ten blok przybliża mapę do wyniku wyszukiwania.
             if not selected:
                 return
+            # Ten blok sprawdza warunek „not selected” i w razie potrzeby kończy tę czynność.
             if not any(current is layer for current in self.layers):
                 status.configure(text="Warstwa została zmieniona. Otwórz wyszukiwanie ponownie.")
                 return
+            # Ten blok sprawdza warunek „not any((current is layer for current in self.layers))” i w razie potrzeby kończy tę czynność.
             _, geometry = matches[int(selected[0])]
             layer.visible = True
             self.attribute_highlight = (layer, geometry)
@@ -2794,22 +3346,28 @@ class PSIPGISApp:
             self.draw_map()
             self.root.lift()
             window.lift()
+            # Ten blok ustawia obszar widoczny na mapie.
 
         ttk.Button(frame, text="Szukaj", command=search).grid(row=2, column=2, padx=(6, 0))
+        # Ten blok dodaje przycisk „Szukaj” i ustawia jego działanie.
         actions = ttk.Frame(frame)
         actions.grid(row=5, columnspan=3, sticky="e", pady=(8, 0))
         ttk.Button(actions, text="Pokaż na mapie", command=show_result).pack(side=tk.LEFT, padx=5)
+        # Ten blok dodaje przycisk „Pokaż na mapie” i ustawia jego działanie.
         ttk.Button(actions, text="Zamknij", command=window.destroy).pack(side=tk.LEFT)
+        # Ten blok dodaje przycisk „Zamknij” i ustawia jego działanie.
         field.bind("<<ComboboxSelected>>", change_attribute)
         load_values()
         term.bind("<Return>", search)
         results.bind("<Double-1>", show_result)
         window.bind("<Escape>", lambda event: window.destroy())
         term.focus_set()
+        # Ten blok dodaje opcję „Szukaj” i ustawia, co ma się stać po kliknięciu; dodaje opcję „Pokaż na mapie” i ustawia, co ma się stać po kliknięciu.
 
     def _draw_attribute_highlight(self, geometry, zorder):
         if isinstance(geometry, Polygon):
             geometry = geometry.boundary
+        # Ten blok wykonuje tę część tylko wtedy, gdy isinstance(geometry, Polygon).
         if isinstance(geometry, LineString):
             self.ax.plot(*geometry.xy, color="#ffeb69", linewidth=2.5, zorder=zorder)
         elif isinstance(geometry, Point):
@@ -2818,39 +3376,49 @@ class PSIPGISApp:
         elif hasattr(geometry, "geoms"):
             for part in geometry.geoms:
                 self._draw_attribute_highlight(part, zorder)
+        # Ten blok wykonuje tę część tylko wtedy, gdy isinstance(geometry, LineString).
 
     def toggle_selected_layer(self, _event=None):
         idx = self._selected_layer_index()
+        # Ten blok przełącza widoczność warstwy.
         if idx is None or idx >= len(self.layers):
             return
+        # Ten blok sprawdza warunek „idx is None or idx >= len(self.layers)” i w razie potrzeby kończy tę czynność.
 
         self.layers[idx].visible = not self.layers[idx].visible
         self._refresh_layer_list()
+        # Ten blok przełącza widoczność warstwy.
 
         self.draw_map(fit=False)
+        # Ten blok przełącza widoczność warstwy.
 
     def remove_selected_layer(self):
         idx = self._selected_layer_index()
+        # Ten blok usuwa warstwę z widoku i czyści związany z nią stan.
         if idx is None:
             messagebox.showinfo("Warstwy", "Najpierw zaznacz warstwę na liĹ›cie.", parent=self.root)
             return
+        # Ten blok sprawdza warunek „idx is None” i w razie potrzeby kończy tę czynność.
         removed = self.layers.pop(idx)
+        # Ten blok usuwa warstwę z widoku i czyści związany z nią stan.
         if removed is self._point_target:
             self._cancel_point_capture()
+        # Ten blok wykonuje tę część tylko wtedy, gdy removed is self._point_target.
 
-        # Usuni?cie wag przypisanych do usuwanej warstwy.
-        # Ponowne dodanie warstwy rozpocznie si? od ustawie? domy?lnych.
         weights_cache = getattr(self, "_iop_weights_by_layer", None)
+        # Ten blok usuwa warstwę z widoku i czyści związany z nią stan.
         if weights_cache is not None:
             layer_key = (
                 removed.info.full_name,
                 removed.resolution
             )
             weights_cache.pop(layer_key, None)
+        # Ten blok wykonuje tę część tylko wtedy, gdy weights_cache is not None.
 
         self._refresh_layer_list()
         self.draw_map(fit=True)
         self._set_status(f"UsuniÄ™to z widoku: {removed.info.full_name}. Dane w bazie nie zostaĹ‚y zmienione.")
+        # Ten blok usuwa warstwę z widoku i czyści związany z nią stan.
 
     def draw_map(self, fit=False):
         old_xlim = self.ax.get_xlim()
@@ -2860,6 +3428,7 @@ class PSIPGISApp:
             and old_xlim[0] != old_xlim[1] and old_ylim[0] != old_ylim[1]
             and not fit
         )
+        # Ten blok rysuje włączone warstwy na mapie.
 
         self.ax.clear()
         self._measure_lines = None
@@ -2868,6 +3437,7 @@ class PSIPGISApp:
         self.ax.tick_params(axis="both", which="both", labelbottom=False, labelleft=False, bottom=False, left=False)
         self.ax.set_facecolor(self.palette["map"])
         visible_layers = [layer for layer in self.layers if layer.visible]
+        # Ten blok rysuje włączone warstwy na mapie.
         if not visible_layers:
             self.ax.text(0.5, 0.5, "Brak widocznych warstw\nKliknij „Dodaj warstwę”",
                          transform=self.ax.transAxes, ha="center", va="center",
@@ -2880,6 +3450,7 @@ class PSIPGISApp:
             self._draw_measurement()
             self.canvas.draw_idle()
             return
+        # Ten blok sprawdza warunek „not visible_layers” i w razie potrzeby kończy tę czynność.
 
         for stack_index, layer in enumerate(reversed(visible_layers)):
             for feature_index, geom in enumerate(layer.geometries):
@@ -2890,23 +3461,28 @@ class PSIPGISApp:
                     else None
                 )
                 self._draw_geometry(geom, layer, feature_color, stack_index * 5)
+        # Ten blok rysuje włączone warstwy na mapie dla kolejnych elementów.
 
         if self.attribute_highlight is not None:
             layer, geometry = self.attribute_highlight
             if any(current is layer for current in visible_layers):
                 self._draw_attribute_highlight(geometry, 5 * len(visible_layers) + 5)
+        # Ten blok wykonuje tę część tylko wtedy, gdy self.attribute_highlight is not None.
 
         self.ax.set_xlabel("")
         self.ax.set_ylabel("")
         self.ax.grid(True, linewidth=0.5, color=self.palette["grid"], alpha=0.65)
         self.ax.ticklabel_format(useOffset=False)
         self.ax.set_aspect("auto")
+        # Ten blok rysuje włączone warstwy na mapie.
 
         if had_extent:
             self.ax.set_xlim(old_xlim)
             self.ax.set_ylim(old_ylim)
+            # Ten blok ustawia obszar widoczny na mapie.
         else:
             bounds = [g.bounds for layer in visible_layers for g in layer.geometries if not g.is_empty]
+            # Ten blok rysuje włączone warstwy na mapie.
             if bounds:
                 minx = min(b[0] for b in bounds)
                 miny = min(b[1] for b in bounds)
@@ -2918,30 +3494,36 @@ class PSIPGISApp:
                 pad_y = dy * 0.001
                 self.ax.set_xlim(minx - pad_x, maxx + pad_x)
                 self.ax.set_ylim(miny - pad_y, maxy + pad_y)
+            # Ten blok wykonuje tę część tylko wtedy, gdy bounds.
 
         self.ax.set_position([0, 0, 1, 1])
         self.ax.set_aspect("auto")
         self.ax.margins(x=0.005, y=0.005)
         self._draw_measurement()
         self.canvas.draw_idle()
+        # Ten blok rysuje włączone warstwy na mapie.
 
     def _draw_geometry(self, geom, layer, feature_color=None, base_zorder=0):
         if geom is None or geom.is_empty:
             return
+        # Ten blok sprawdza warunek „geom is None or geom.is_empty” i w razie potrzeby kończy tę czynność.
 
         draw_color = feature_color or layer.color
+        # Ten blok rysuje na mapie punkt, linię albo obszar.
 
         if isinstance(geom, Polygon):
             x, y = geom.exterior.xy
+            # Ten blok rysuje na mapie punkt, linię albo obszar.
 
             if layer.info.table == "powiat":
                 self.ax.plot(x, y, color=draw_color, linewidth=2.0, zorder=base_zorder + 5)
+                # Ten blok rysuje na mapie punkt, linię albo obszar.
                 for ring in geom.interiors:
                     ix, iy = ring.xy
                     self.ax.plot(ix, iy, color=draw_color, linewidth=1.0, zorder=base_zorder + 5)
+                # Ten blok rysuje na mapie punkt, linię albo obszar dla kolejnych elementów.
 
             elif feature_color is not None:
-                # Warstwa IOP: mocne wypełnienie osobnym kolorem każdego heksagonu.
                 self.ax.fill(
                     x, y,
                     facecolor=feature_color,
@@ -2950,6 +3532,7 @@ class PSIPGISApp:
                     alpha=0.92,
                     zorder=base_zorder + 4,
                 )
+                # Ten blok rysuje na mapie punkt, linię albo obszar.
                 for ring in geom.interiors:
                     ix, iy = ring.xy
                     self.ax.fill(
@@ -2959,9 +3542,9 @@ class PSIPGISApp:
                         linewidth=0.35,
                         zorder=base_zorder + 4,
                     )
+                # Ten blok rysuje na mapie punkt, linię albo obszar dla kolejnych elementów.
 
             else:
-                # Dotychczasowy wygląd zwykłych warstw pozostaje bez zmian.
                 self.ax.fill(
                     x, y,
                     facecolor=layer.color,
@@ -2970,6 +3553,7 @@ class PSIPGISApp:
                     alpha=0.20,
                     zorder=base_zorder + 2,
                 )
+                # Ten blok rysuje na mapie punkt, linię albo obszar.
                 for ring in geom.interiors:
                     ix, iy = ring.xy
                     self.ax.fill(
@@ -2979,10 +3563,12 @@ class PSIPGISApp:
                         linewidth=0.35,
                         zorder=base_zorder + 2,
                     )
+                # Ten blok rysuje na mapie punkt, linię albo obszar dla kolejnych elementów.
 
         elif isinstance(geom, MultiPolygon):
             for part in geom.geoms:
                 self._draw_geometry(part, layer, feature_color, base_zorder)
+            # Ten blok rysuje na mapie punkt, linię albo obszar dla kolejnych elementów.
 
         elif isinstance(geom, (LineString, MultiLineString)):
             if isinstance(geom, LineString):
@@ -2994,6 +3580,7 @@ class PSIPGISApp:
             else:
                 for part in geom.geoms:
                     self._draw_geometry(part, layer, feature_color, base_zorder)
+            # Ten blok wykonuje tę część tylko wtedy, gdy isinstance(geom, LineString).
 
         elif isinstance(geom, Point):
             self.ax.scatter([geom.x], [geom.y], s=9, color=draw_color, zorder=base_zorder + 4)
@@ -3008,6 +3595,7 @@ class PSIPGISApp:
         elif isinstance(geom, GeometryCollection):
             for part in geom.geoms:
                 self._draw_geometry(part, layer, feature_color, base_zorder)
+        # Ten blok wykonuje tę część tylko wtedy, gdy isinstance(geom, Point).
 
     def about(self):
         messagebox.showinfo(
@@ -3017,43 +3605,51 @@ class PSIPGISApp:
             f"Limit odczytu na jedn\u0105 warstw\u0119: {MAX_FEATURES} obiekt\u00f3w.",
             parent=self.root
         )
-
+        # Ten blok ustawia największą liczbę obiektów pobieranych naraz do podglądu.
 
 def settings_directory():
     return Path(os.getenv("LOCALAPPDATA") or Path.home()) / "PSIP GIS"
-
+    # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
 def password_digest(password, salt):
     return hashlib.scrypt(password.encode("utf-8"), salt=salt, n=2**14, r=8, p=1)
-
+    # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
 def login(root):
     account_path = settings_directory() / "account.json"
+    # Ten blok ustala, gdzie zapisać albo odczytać lokalne konto.
     try:
         account = json.loads(account_path.read_text(encoding="utf-8"))
         stored_login = account["login"]
         salt = bytes.fromhex(account["salt"])
         expected = bytes.fromhex(account["digest"])
+        # Ten blok ustala, gdzie zapisać albo odczytać lokalne konto.
         if not stored_login or not isinstance(stored_login, str) or len(salt) != 16 or len(expected) != 64:
             raise ValueError
+        # Ten blok sprawdza warunek „not stored_login or not isinstance(stored_login, str) or len(salt) != 16 or (len(expected) != 64)” i zgłasza błąd, gdy dane nie pasują.
     except FileNotFoundError:
         account = None
+        # Ten blok wyświetla tworzenie konta lub sprawdza dane logowania.
     except (OSError, ValueError, KeyError, TypeError):
         messagebox.showerror(
             "PSIP GIS", "Nie można odczytać lokalnego konta. Sprawdź plik ustawień.",
             parent=root,
         )
+        # Ten blok wyświetla tworzenie konta lub sprawdza dane logowania.
         return False
+        # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
     setup = account is None
     root.title("PSIP GIS — Utwórz konto" if setup else "PSIP GIS — Logowanie")
     root.resizable(False, False)
     style = ttk.Style(root)
     style.theme_use("clam")
+    # Ten blok wyświetla tworzenie konta lub sprawdza dane logowania.
     try:
         theme = (settings_directory() / "theme.txt").read_text(encoding="utf-8").strip()
     except (OSError, UnicodeError):
         theme = "dark"
+    # Ten blok próbuje wykonać operację, a w razie błędu obsługuje problem w części except.
     palette = THEMES.get(theme, THEMES["dark"])
     root.configure(bg=palette["bg"])
     style.configure(".", background=palette["bg"], foreground=palette["text"])
@@ -3064,6 +3660,7 @@ def login(root):
     frame = ttk.Frame(root, padding=18)
     frame.pack(fill=tk.BOTH, expand=True)
     frame.columnconfigure(1, weight=1)
+    # Ten blok ustawia palety kolorów dla jasnego i ciemnego wyglądu.
 
     title = "Utwórz lokalne konto PSIP GIS" if setup else "Zaloguj się do PSIP GIS"
     ttk.Label(frame, text=title, font=("Segoe UI", 12, "bold")).grid(
@@ -3074,36 +3671,44 @@ def login(root):
     confirmation = tk.StringVar(master=root)
     error = tk.StringVar(master=root)
     fields = [("Login", login_var, ""), ("Hasło", password, "•")]
+    # Ten blok przygotowuje tekst, który okno będzie na bieżąco odświeżać.
     if setup:
         fields.append(("Powtórz hasło", confirmation, "•"))
+    # Ten blok wykonuje tę część tylko wtedy, gdy setup.
     for row, (label, variable, character) in enumerate(fields, start=1):
         ttk.Label(frame, text=label).grid(row=row, column=0, sticky="w", padx=(0, 12), pady=3)
         entry = ttk.Entry(frame, textvariable=variable, show=character, width=30)
         entry.grid(row=row, column=1, sticky="ew", pady=3)
         if row == 1:
             entry.focus_set()
+    # Ten blok wyświetla tworzenie konta lub sprawdza dane logowania dla kolejnych elementów.
 
     ttk.Label(frame, textvariable=error, foreground=palette["error"], wraplength=300).grid(
         row=4, columnspan=2, sticky="w", pady=(6, 0)
     )
     authenticated = False
+    # Ten blok wyświetla tworzenie konta lub sprawdza dane logowania.
 
     def submit(_event=None):
         nonlocal authenticated
         username = login_var.get().strip()
         secret = password.get()
+        # Ten blok sprawdza formularz i zatwierdza jego dane.
         if setup:
             if not username or len(secret) < 8:
                 error.set("Wpisz login i hasło mające co najmniej 8 znaków.")
                 return
+            # Ten blok sprawdza warunek „not username or len(secret) < 8” i w razie potrzeby kończy tę czynność.
             if secret != confirmation.get():
                 error.set("Wpisane hasła się różnią.")
                 return
+            # Ten blok sprawdza warunek „secret != confirmation.get()” i w razie potrzeby kończy tę czynność.
             new_salt = secrets.token_bytes(16)
             record = {
                 "login": username, "salt": new_salt.hex(),
                 "digest": password_digest(secret, new_salt).hex(),
             }
+            # Ten blok sprawdza formularz i zatwierdza jego dane.
             try:
                 account_path.parent.mkdir(parents=True, exist_ok=True)
                 with account_path.open("x", encoding="utf-8") as stream:
@@ -3111,47 +3716,58 @@ def login(root):
             except OSError:
                 error.set("Nie udało się zapisać konta. Jeśli już istnieje, uruchom aplikację ponownie.")
                 return
+            # Ten blok próbuje wykonać operację, a w razie błędu obsługuje problem w części except.
         elif not (hmac.compare_digest(password_digest(secret, salt), expected) and username == stored_login):
             error.set("Nieprawidłowy login lub hasło.")
             password.set("")
             return
+        # Ten blok sprawdza warunek „not (hmac.compare_digest(password_digest(secret, salt), expected) and username == stored_login)” i w razie potrzeby kończy tę czynność.
         authenticated = True
         root.destroy()
+        # Ten blok sprawdza formularz i zatwierdza jego dane.
 
     ttk.Button(frame, text="Utwórz konto" if setup else "Zaloguj", command=submit).grid(
         row=5, column=1, sticky="e", pady=(10, 0)
     )
+    # Ten blok dodaje przycisk „Utwórz konto / Zaloguj” i ustawia jego działanie.
     root.bind("<Return>", submit)
     root.bind("<Escape>", lambda event: root.destroy())
     root.mainloop()
+    # Ten blok czeka na kliknięcia i inne działania użytkownika.
     return authenticated
-
+    # Ten blok oddaje gotowy wynik do miejsca, które wywołało tę funkcję.
 
 def main():
     while True:
         login_window = tk.Tk()
+        # Ten blok uruchamia program i pilnuje jego zakończenia.
         if not login(login_window):
             return
+        # Ten blok sprawdza warunek „not login(login_window)” i w razie potrzeby kończy tę czynność.
 
         root = tk.Tk()
         logged_out = False
+        # Ten blok uruchamia program i pilnuje jego zakończenia.
 
         def logout():
             nonlocal logged_out
             logged_out = True
             root.quit()
+            # Ten blok oznacza sesję jako wylogowaną i zatrzymuje jej pętlę zdarzeń.
 
         PSIPGISApp(root, on_logout=logout)
-        # Leave the interpreter intact until the event loop returns, then
-        # discard the map, dialogs, and pending callbacks with this session.
         root.protocol("WM_DELETE_WINDOW", root.quit)
         root.mainloop()
+        # Ten blok czeka na kliknięcia i inne działania użytkownika.
         for callback in root.tk.splitlist(root.tk.call("after", "info")):
             root.tk.call("after", "cancel", callback)
+        # Ten blok uruchamia program i pilnuje jego zakończenia dla kolejnych elementów.
         root.destroy()
+        # Ten blok uruchamia program i pilnuje jego zakończenia.
         if not logged_out:
             return
-
+        # Ten blok sprawdza warunek „not logged_out” i w razie potrzeby kończy tę czynność.
 
 if __name__ == "__main__":
     main()
+# Ten blok włącza program, gdy uruchomisz właśnie ten plik.

@@ -9,7 +9,7 @@
     "result_table": "grid.iop_test"
   },
   "weights": {
-    "k_land": 1.6,
+    "k_land": 0.8,
     "k_hydro": 1.2,
     "k_roads": 0.8,
     "k_buildings": 0.4
