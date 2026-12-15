@@ -1,0 +1,4 @@
+Dockerfile przygotowuje środowisko do obliczeń w kontenerze.
+Debian jest podstawą systemu. GDAL dostarcza ogr2ogr do importu SHP i GPKG.
+Biblioteka h3 wyznacza pola, a psycopg2-binary umożliwia wysyłanie SQL do PostgreSQL.
+COPY umieszcza kod w /app i pliki wejściowe w /data. Okno mapy uruchamia się osobno na komputerze.

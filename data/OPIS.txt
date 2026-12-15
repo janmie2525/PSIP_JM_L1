@@ -1,0 +1,5 @@
+Dane wejściowe mapy
+
+powiat.shp zawiera kształt granicy, .shx pozwala odszukać geometrie, .dbf przechowuje atrybuty, .prj opisuje układ współrzędnych, a .cpg kodowanie tekstu. Te pięć plików trzymaj razem.
+63 pliki .gpkg to warstwy BDOT10K. Końcówka nazwy po ostatnim __ wyznacza nazwę tabeli w schemacie bdot.
+Aplikacja pobiera dane do obliczeń z PostGIS po imporcie. Nie edytuj plików przestrzennych w edytorze tekstu.

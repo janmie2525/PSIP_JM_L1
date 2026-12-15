@@ -2,6 +2,7 @@
 name: Destroy Remote Database
 
 on:
+  # workflow_dispatch udostępnia ręczny formularz. required wymusza podanie wartości, a choice ogranicza listę środowisk.
   workflow_dispatch:
     inputs:
       target_environment:
@@ -17,23 +18,29 @@ on:
         description: "Wpisz USUN, aby potwierdzic usuniecie danych"
         required: true
         type: string
+# Wybieramy środowisko i prosimy o potwierdzenie usunięcia.
 
+# contents: read dotyczy repozytorium. Polecenia Dockera korzystają z uprawnień komputera wykonującego zadanie.
 permissions:
   contents: read
 
 jobs:
   destroy-db:
     runs-on: self-hosted
+    # if sprawdza potwierdzenie przed startem całego zadania. Porównanie tekstów w wyrażeniach Actions pomija wielkość liter.
     if: ${{ inputs.confirmation == 'USUN' }}
+      # Bez dokładnego słowa USUN zadanie zostanie pominięte.
 
     environment:
       name: ${{ inputs.target_environment }}
 
     steps:
+      # checkout pobiera na wykonawcę gałąź podaną w ref. Wybór pochodzi z formularza uruchomienia.
       - name: Checkout
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.target_environment }}
+      # Pobieramy konfigurację z wybranej gałęzi.
 
       - name: Destroy PostGIS and database volume
         shell: pwsh
@@ -43,6 +50,8 @@ jobs:
           POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
           POSTGRES_PORT: ${{ secrets.POSTGRES_PORT }}
           ENVIRONMENT: ${{ inputs.target_environment }}
+        # PowerShell tworzy nazwę projektu z $env:ENVIRONMENT. Opcja -p ogranicza działanie Compose do tej nazwy.
+        # down usuwa kontenery i sieci projektu. --volumes usuwa też jego wolumen z bazą, więc dane nie przetrwają.
         run: |
           $project = "remote-db-$($env:ENVIRONMENT)"
 
@@ -57,11 +66,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "Nie udalo sie usunac kontenerow i wolumenu."
           }
+      # Uwaga! Polecenie down --volumes usuwa też wolumen z danymi bazy.
 
       - name: Verify remaining containers
         shell: pwsh
         env:
           ENVIRONMENT: ${{ inputs.target_environment }}
+        # --filter wyszukuje kontenery projektu po etykiecie. $remaining przechowuje ich nazwy także wtedy, gdy są zatrzymane.
+        # throw oznacza błąd kroku. Kontrola sprawdza kontenery, a nie zawartość ani istnienie wolumenu.
         run: |
           $project = "remote-db-$($env:ENVIRONMENT)"
 
@@ -78,5 +90,6 @@ jobs:
             $remaining
             throw "Nadal istnieja kontenery dla $project."
           }
+      # Na końcu sprawdzamy, czy zniknęły kontenery wybranego środowiska.
 
           Write-Host "OK: nie ma juz kontenerow dla $project."

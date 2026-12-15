@@ -1,8 +1,13 @@
-﻿.idea/
+﻿# Końcowy ukośnik wskazuje katalog. Git nadal śledzi pliki, które dodano przed wprowadzeniem tej reguły.
+.idea/
+# Dwie gwiazdki obejmują dowolną głębokość podfolderów, więc reguła dotyczy pamięci Pythona w app i scripts.
 **/__pycache__/
 *.pyc
 *.bak
 *.dump
+# Gwiazdka zastępuje fragment nazwy. Ta reguła obejmuje lokalne skrypty naprawcze bez pomijania run_iop.py.
 scripts/fix_*.py
+# Pomijamy ustawienia edytora, pamięć Pythona, kopie baz i lokalne skrypty naprawcze.
 
 outputs/
+# Wyniki generujemy lokalnie, więc Git domyślnie ich nie dodaje.

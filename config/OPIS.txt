@@ -1,0 +1,28 @@
+iop_config.json — ustawienia obliczeń IOP. JSON nie obsługuje komentarzy, więc poniżej są numery linii.
+
+2–10  database — Połączenie z PostGIS. source_table wskazuje źródło miar, a result_table miejsce zapisu IOP.
+11–16  weights — Wagi terenu, wody, dróg i zabudowy. Im większa waga, tym silniej składnik wpływa na średnią.
+17–30  land_classes — Oceny klas terenu. Każdą mnożymy przez powierzchnię danej klasy, a sumę dzielimy przez obszar analizy.
+31–47  hydro — Kolumny i progi dla wody, mokradeł, szuwarów i cieków. Najsilniejsza przeszkoda wyznacza karę. ditch_factor zmniejsza udział rowów.
+48–51  roads — Długość dróg w przeliczeniu na km². Po osiągnięciu progu ocena dróg wynosi 1.
+52–55  buildings — Udział powierzchni budynków. Po osiągnięciu progu ocena zabudowy wynosi −1.
+56–61  coverage — Kolumna powierzchni analizy i progi ostrzeżeń o małym pokryciu lub rozbieżnych powierzchniach.
+62–62  equal_area_srid — Układ współrzędnych używany przy obliczaniu powierzchni pola.
+# Jak czytać iop_config.json podczas obrony
+# 1 i 63. Klamry otwierają i zamykają obiekt. json.load() odczytuje go jako słownik Pythona.
+# 3–4. host wskazuje komputer bazy, port wybiera usługę. localhost oznacza komputer uruchamiający skrypt.
+# 5–7. dbname wybiera bazę, user i password służą do połączenia z PostgreSQL. Login okna PSIP jest oddzielny.
+# 8–9. W nazwie schemat.tabela część przed kropką grupuje tabele. Skrypt dodatkowo ogranicza dozwolone źródło i cel.
+# 12–15. Waga mnoży ocenę, a nie powierzchnię. Dla wag 2 i 1 oraz ocen 1 i 0 średnia ważona to (2×1 + 1×0)/3.
+# 18–29. Kluczem jest nazwa kolumny powierzchni w m², wartością ocena klasy. Zero nie zwiększa ani nie obniża licznika.
+# Przykład dla linii 25. Jeśli dana klasa zajmuje połowę obszaru A, wnosi połowę swojej oceny do k_land przed ograniczeniem.
+# 32–38. Pojedynczy napis wybiera jedną kolumnę. Nawiasy kwadratowe tworzą listę, którą sum() może przejść element po elemencie.
+# 39–41. Długości rzek, kanałów i rowów w metrach tworzą licznik gęstości cieków.
+# 42–44. Progi udziałów zapisano jako ułamki. 0,2 oznacza 20 procent powierzchni, nie 0,2 procent.
+# 45–46. Próg gęstości jest w km/km². ditch_factor mnoży wyłącznie długość rowów przed zsumowaniem cieków.
+# 49–50. Nazwa kolumny wskazuje długość dróg w metrach. Po podzieleniu gęstości przez próg wynik ograniczamy do 1.
+# 53–54. Powierzchnia budynków podzielona przez A daje udział zabudowy. Próg określa moment osiągnięcia pełnej kary.
+# 57–58. A to powierzchnia analizowana, a coverage to A podzielone przez powierzchnię całego pola H3.
+# 59. Tolerancja mierzy odchylenie sumy udziałów klas od 1 w obie strony. Ostrzeżenie nie zmienia automatycznie IOP.
+# 60. Tu sprawdzamy tylko przekroczenie powierzchni heksagonu ponad dopuszczalny zapas.
+# 62. SRID identyfikuje układ. EPSG:6933 służy do obliczenia powierzchni, a do wyświetlania mapa pobiera geometrię w 4326.

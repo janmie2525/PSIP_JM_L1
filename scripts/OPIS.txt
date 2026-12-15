@@ -1,0 +1,4 @@
+run_iop.py pobiera dane z grid.bdot_aggregation i oblicza IOP. Opcja --test uruchamia testy bez bazy. Opcja --dry-run tworzy pliki bez zapisu tabeli. Opcja --replace pozwala zastąpić istniejącą tabelę wynikową.
+create_iop_color_layers.sql rozdziela wyniki według poziomu H3 na trzy tabele i zakłada indeksy przestrzenne. Ponowne wykonanie odświeża ich zawartość.
+apply_iop_style.py działa w QGIS. Nadaje warstwie sześć klas kolorów. Przełącznik dwóch skal w aplikacji PSIP działa osobno w app/gui.py.
+rebuild_layer_tree.py i lokalne pliki fix_*.py to narzędzia do zmiany starszego kodu GUI. Mogą nadpisać gui.py. Nie są potrzebne do uruchomienia mapy.

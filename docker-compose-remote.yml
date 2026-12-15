@@ -5,19 +5,26 @@ services:
       context: .
       dockerfile: docker/postgis/Dockerfile
 
+    # Compose podstawia wartości z otoczenia przed uruchomieniem kontenera. Każde środowisko może mieć osobne ustawienia.
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
+    # Dane połączenia dostarcza wybrane środowisko GitHub Actions.
 
+    # Mapowanie łączy wybrany port komputera z portem 5432 serwera w kontenerze.
     ports:
       - "${POSTGRES_PORT}:5432"
+    # Każde środowisko może wystawić bazę na innym porcie komputera.
 
     volumes:
       - pgdata:/var/lib/postgresql/data
 
+    # unless-stopped pozwala Dockerowi wznowić usługę po restarcie, chyba że została ręcznie zatrzymana.
     restart: unless-stopped
 
+    # CMD-SHELL uruchamia test w powłoce kontenera. Podwójny dolar zostawia rozwinięcie zmiennych tej powłoce.
+    # pg_isready z -h sprawdza gotowość po TCP. interval to odstęp prób, timeout czas jednej próby, retries limit niepowodzeń.
     healthcheck:
       test:
         - CMD-SHELL
@@ -25,6 +32,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+    # Co pięć sekund sprawdzamy, czy PostgreSQL przyjmuje połączenia TCP.
 
   python:
     build:
@@ -32,20 +40,27 @@ services:
       dockerfile: docker/python/Dockerfile
 
     command: ["tail", "-f", "/dev/null"]
+    # Utrzymujemy kontener Pythona, żeby można było w nim uruchomić skrypty.
 
+    # PGHOST to nazwa usługi w sieci Compose. PGPORT oznacza wewnętrzny port bazy, niezależny od portu na komputerze.
     environment:
       PGHOST: postgis
       PGPORT: "5432"
       PGDATABASE: ${POSTGRES_DB}
       PGUSER: ${POSTGRES_USER}
       PGPASSWORD: ${POSTGRES_PASSWORD}
+    # Python łączy się z bazą przez wewnętrzną sieć Dockera.
 
+    # service_healthy uzależnia start usługi Python od pozytywnego wyniku testu bazy.
     depends_on:
       postgis:
         condition: service_healthy
+    # Python czeka na potwierdzenie gotowości bazy.
 
     restart: unless-stopped
 
 volumes:
   pgdata:
+    # ENVIRONMENT staje się częścią nazwy wolumenu, żeby różne środowiska nie współdzieliły katalogu bazy.
     name: remote-db-${ENVIRONMENT}-pgdata
+  # Nazwa środowiska rozdziela dane testowe, QA i main.

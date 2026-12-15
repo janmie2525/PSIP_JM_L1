@@ -1,0 +1,18 @@
+Tu trafiają wyniki obliczeń. Ponowne uruchomienie eksportu może zastąpić poprzednie pliki.
+iop_results.csv — jeden wiersz na pole H3. Otwórz w arkuszu, aby porównać wyniki.
+iop_results.json — te same wybrane pola w postaci listy do odczytu przez program.
+iop_style_log.txt — wynik próby zapisania stylu w QGIS.
+
+h3_id identyfikuje pole, resolution oznacza poziom siatki, a iop to wynik końcowy.
+k_land, k_hydro, k_roads i k_buildings to cztery składowe oceny.
+coverage mówi, jaka część pola była analizowana. warnings zawiera ostrzeżenia o jakości danych.
+Geometria pozostaje w bazie. Sam CSV nie opisuje obrysu pola.
+# Jak odczytać jeden wynik z iop_results.json
+# Zewnętrzne nawiasy kwadratowe oznaczają listę. Po json.load() zapis wyniki[0]["iop"] odczytuje ocenę pierwszego pola.
+# h3_id jest tekstem. Pole resolution to poziom siatki, a nie wartość IOP ani skala wydruku.
+# k_land, k_hydro, k_roads i k_buildings to oceny przed ważeniem. Nie wystarczy dodać ich bez wag.
+# land_area_sum_m2 sumuje powierzchnie klas, land_area_ratio dzieli tę sumę przez A. Wartość 1 oznacza zgodność sumy z A.
+# low_coverage, land_area_warning i coverage_warning to wartości logiczne. JSON zapisuje je jako true albo false.
+# warnings zawiera kody połączone średnikiem. Pusty tekst oznacza, że te kontrole niczego nie zgłosiły.
+# CSV przedstawia te same wybrane pola w kolumnach. DictWriter ustala ich kolejność, a nie nazwy kluczy w przypadkowym rekordzie.
+# iop_style_log.txt pochodzi z narzędzia QGIS. Nie jest listą testów ani potwierdzeniem aktualności danych na mapie.

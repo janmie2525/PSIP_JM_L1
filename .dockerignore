@@ -1,10 +1,14 @@
+# Te reguły ograniczają kontekst budowania obrazu. Nie usuwają plików z komputera.
 .git
 .idea
+# Dwie gwiazdki obejmują także zagnieżdżone katalogi z kodem skompilowanym przez Pythona.
 **/__pycache__
 **/*.pyc
 .venv
 venv
 outputs
+# Wzorce dla zrzutów i kopii zapobiegają niepotrzebnemu wysyłaniu ich do procesu budowania.
 *.dump
 **/*.backup*
 **/*.bak
+# Pomiń historię, środowiska, wyniki i kopie podczas przygotowywania obrazu.

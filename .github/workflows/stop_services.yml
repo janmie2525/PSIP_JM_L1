@@ -2,6 +2,7 @@
 name: Stop Remote Database
 
 on:
+  # workflow_dispatch uruchamia się ręcznie. Pole choice ogranicza wybór do listy, a default podpowiada env-test.
   workflow_dispatch:
     inputs:
       target_environment:
@@ -13,7 +14,9 @@ on:
           - env-test
           - env-qa
           - main
+# Użytkownik ręcznie wybiera środowisko do zatrzymania.
 
+# contents: read daje tokenowi zadania prawo odczytu zawartości repozytorium.
 permissions:
   contents: read
 
@@ -21,14 +24,17 @@ jobs:
   stop-db:
     runs-on: self-hosted
 
+    # inputs.target_environment pochodzi z formularza. Wyznacza środowisko niezależnie od aktualnego widoku GitHuba.
     environment:
       name: ${{ inputs.target_environment }}
 
     steps:
+      # ref wskazuje gałąź do pobrania na wykonawcy, aby skorzystać z właściwej wersji konfiguracji.
       - name: Checkout
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.target_environment }}
+      # Pobieramy pliki z wybranej gałęzi.
 
       - name: Stop services without deleting data
         shell: pwsh
@@ -38,6 +44,8 @@ jobs:
           POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
           POSTGRES_PORT: ${{ secrets.POSTGRES_PORT }}
           ENVIRONMENT: ${{ inputs.target_environment }}
+        # $() w napisie oblicza wartość zmiennej środowiska, tworząc nazwę projektu dla -p.
+        # stop zatrzymuje kontenery bez usuwania danych. -ne oznacza „różne od”, a throw zgłasza błąd kroku.
         run: |
           $project = "remote-db-$($env:ENVIRONMENT)"
 
@@ -52,11 +60,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "Nie udalo sie zatrzymac srodowiska."
           }
+      # Zatrzymujemy usługi i zachowujemy bazę w wolumenie.
 
       - name: Verify environment containers
         shell: pwsh
         env:
           ENVIRONMENT: ${{ inputs.target_environment }}
+        # ps -a pokazuje też zatrzymane kontenery. --filter wybiera projekt po etykiecie, a --format wypisuje nazwę i stan.
         run: |
           $project = "remote-db-$($env:ENVIRONMENT)"
 
@@ -75,3 +85,4 @@ jobs:
           else {
             Write-Host "Nie znaleziono kontenerow dla $project."
           }
+      # Pokazujemy stan kontenerów należących do wybranego projektu.

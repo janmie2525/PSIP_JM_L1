@@ -1,0 +1,6 @@
+W tym folderze jest instrukcja testów. Sam kod testów znajduje się w scripts/run_iop.py.
+Z katalogu głównego uruchom polecenie
+py -3.12 scripts/run_iop.py --test
+
+Pięć testów sprawdza teren otwarty z drogą, wpływ wody, małe pokrycie pola, zerową powierzchnię i brakującą miarę.
+OK oznacza, że przykłady dały oczekiwane wyniki. Testy nie otwierają mapy ani nie sprawdzają połączenia z bazą.

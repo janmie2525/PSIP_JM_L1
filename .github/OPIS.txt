@@ -1,0 +1,3 @@
+GitHub odczytuje z podfolderu workflows instrukcje automatyzacji.
+Po wysłaniu zmian na env-test, env-qa lub main uruchamia zadanie dla danej gałęzi.
+Zadania wykonuje własny komputer z usługą runner. Dane logowania pobiera z sekretów wybranego środowiska.
