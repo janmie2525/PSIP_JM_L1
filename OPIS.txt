@@ -1,0 +1,27 @@
+PSIP_JM_L1 — od pliku do mapy
+
+1. W data leży granica powiatu i 63 pliki GeoPackage z obiektami BDOT10K.
+2. Docker przygotowuje bazę PostGIS i środowisko Pythona. app/run_pipeline.py uruchamia cztery etapy przetwarzania.
+3. scripts/run_iop.py korzysta z config/iop_config.json. Dla każdego pola siatki liczy ocenę i eksportuje wyniki do outputs.
+4. app/gui.py otwiera logowanie i mapę. Można wczytać warstwę z bazy lub dysku, wyszukać obiekt i wyeksportować warstwę.
+5. Pliki OPIS.txt w podfolderach wyjaśniają szczegóły. Polecenie testów jest w tests/README.txt.
+
+Pliki w katalogu głównym
+docker-compose.yml i docker-compose-local.yml udostępniają lokalną bazę na porcie 5444. Skrypt IOP wymaga portu 5434.
+docker-compose-remote.yml pobiera port ze środowiska. Z tego pliku korzysta GitHub Actions.
+bdot_categories.csv zestawia warstwę, atrybut, wartość i liczbę wystąpień.
+h3_raw_metrics.csv łączy indeks pola i poziom H3 z jego miarami.
+Pliki .dump to kopie baz. Sama obecność kopii nie uruchamia bazy.
+testy.py to osobne ćwiczenie z sumowania liczb 3, 5, 7 i 9. Testy IOP są w scripts/run_iop.py.
+.gitignore wskazuje pliki pomijane przez Git, a .dockerignore ogranicza pliki wysyłane do budowania obrazu.
+.git przechowuje historię, .idea i inspectionProfiles ustawienia PyCharma, a __pycache__ pliki pomocnicze Pythona.
+# Dodatkowe objaśnienia do plików danych i konfiguracji środowiska
+# W bdot_categories.csv liczba dotyczy konkretnej kombinacji warstwy, atrybutu i wartości. Nie jest powierzchnią obiektu.
+# W h3_raw_metrics.csv h3_index i resolution identyfikują pole, a metrics grupuje jego miary. Właściwe obliczenia IOP czytają tabelę PostGIS.
+# W .idea/modules.xml fileurl wskazuje plik modułu .iml. $PROJECT_DIR$ zastępuje ścieżkę do katalogu projektu.
+# W .iml inheritedJdk oznacza użycie interpretera wybranego dla projektu. Jego nazwę zapisuje lokalny plik misc.xml.
+# Nazwa interpretera może odnosić się do innego projektu. Nie określa katalogu, w którym edytujemy pliki PSIP.
+# W .idea/vcs.xml mapping kojarzy katalog z systemem kontroli wersji. Kilka mapowań nie oznacza wspólnej historii zmian.
+# inspectionProfiles/profiles_settings.xml określa wybór profilu kontroli edytora. Ostrzeżenie PyCharma nie jest wynikiem testu jednostkowego.
+# workspace.xml zapisuje bieżący stan pracy IDE. Reguły .idea/.gitignore pomijają m.in. ustawienia lokalne i dane połączeń.
+# W plikach .github/workflows pole run zawiera PowerShell. Komentarze do poleceń są nad tym polem, poza tekstem skryptu.

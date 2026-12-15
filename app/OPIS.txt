@@ -1,0 +1,9 @@
+Okno aplikacji uruchamia gui.py. Po zalogowaniu tworzy mapę, listę warstw i narzędzia. Prawy przycisk na warstwie IOP pozwala zmienić kolory bez zmiany obliczeń.
+
+run_pipeline.py wykonuje w kontenerze cztery skrypty w tej kolejności.
+1. load.py wczytuje granicę z powiat.shp do tabeli public.powiat.
+2. h3_generator.py dzieli obszar na pola H3 dla poziomów 6, 7 i 8. Wyższy poziom oznacza mniejsze pola.
+3. import_bdot.py przenosi warstwy z plików GPKG do schematu bdot.
+4. h3_aggregation.py liczy dla każdego pola powierzchnie, długości i liczby obiektów. Zapisuje je w grid.bdot_aggregation.
+
+Przykład: jeśli droga przechodzi przez kilka pól, każde dostaje długość odcinka leżącego w jego granicach.

@@ -5,18 +5,26 @@ import py_compile
 
 p = Path("app/gui.py")
 s = p.read_text(encoding="utf-8")
+# To narzędzie do przebudowy starszego GUI. Wczytuje kod okna jako tekst.
 
+# Argumenty start i end to tekstowe znaczniki fragmentu, replacement to nowy kod, a name opisuje miejsce ewentualnego błędu.
 def replace_section(text, start, end, replacement, name):
+    # find() zwraca indeks pierwszego wystąpienia lub −1. Pozycja 0 też jest poprawnym dopasowaniem.
     a = text.find(start)
     if a < 0:
         raise RuntimeError(f"Nie znaleziono początku: {name}")
+    # Drugi argument find() przesuwa początek szukania za pierwszy znacznik, aby nie wybrać wcześniejszego końca.
     b = text.find(end, a + len(start))
     if b < 0:
         raise RuntimeError(f"Nie znaleziono końca: {name}")
+    # [:a] zachowuje początek bez znacznika start, a [b:] zachowuje koniec razem ze znacznikiem end.
     return text[:a] + replacement + text[b:]
+    # Szukamy początku i końca fragmentu, żeby wymienić tylko wskazaną część pliku.
 
+# not in chroni nowsze GUI przed zastosowaniem przeróbki przeznaczonej dla starej kontrolki Listbox.
 if "self.layer_list = tk.Listbox(" not in s:
     raise RuntimeError("Nie znaleziono starego Listbox. Przerywam bez zmian.")
+    # Jeżeli stara lista została już wymieniona, przerywamy bez zapisu.
 
 panel = '''        list_frame = ttk.Frame(sidebar)
         list_frame.pack(fill=tk.BOTH, expand=True)
@@ -81,6 +89,7 @@ panel = '''        list_frame = ttk.Frame(sidebar)
         ).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(2, 0))
 
 '''
+# Ten tekst zawiera kod nowego panelu z rozwijanymi warstwami.
 
 methods = '''    def _layer_tree_key(self, layer):
         return f"{layer.info.full_name}|{layer.resolution}"
@@ -279,6 +288,7 @@ methods = '''    def _layer_tree_key(self, layer):
         return "break"
 
 '''
+# Tu kończy się szablon obsługi drzewa warstw, kolorów legendy i prawego przycisku myszy.
 
 toggle = '''    def toggle_selected_layer(self, _event=None):
         idx = self._selected_layer_index()
@@ -294,8 +304,10 @@ toggle = '''    def toggle_selected_layer(self, _event=None):
         self.draw_map(fit=False)
 
 '''
+# Ten szablon włącza lub ukrywa wybraną warstwę.
 
 # Przygotowanie zmian w pamięci przed zapisem
+# Teksty w potrójnych cudzysłowach są szablonami. Wywołanie replace_section() składa z nich nowy kod w pamięci.
 new_s = replace_section(
     s,
     "        list_frame = ttk.Frame(sidebar)\n",
@@ -303,6 +315,7 @@ new_s = replace_section(
     panel,
     "panel warstw"
 )
+# Podmieniamy panel w kopii kodu trzymanej w pamięci.
 
 new_s = replace_section(
     new_s,
@@ -311,6 +324,7 @@ new_s = replace_section(
     methods,
     "obsługa drzewa i legendy"
 )
+# Wstawiamy obsługę drzewa i legendy.
 
 new_s = replace_section(
     new_s,
@@ -319,18 +333,23 @@ new_s = replace_section(
     toggle,
     "przełączanie widoczności"
 )
+# Zastępujemy funkcję zmiany widoczności warstwy.
 
 backup = Path("app") / (
     f"gui_before_layer_tree_{datetime.now():%Y%m%d_%H%M%S}.bak"
 )
+# copy2() zachowuje kopię przed zapisem. write_text() zastępuje kod GUI dopiero po przygotowaniu wszystkich podmian.
 shutil.copy2(p, backup)
 p.write_text(new_s, encoding="utf-8")
+# Przed zapisaniem nowego GUI robimy kopię starego pliku z datą w nazwie.
 
 try:
+    # compile() z doraise=True zgłasza błąd składni, dzięki czemu except może przywrócić kopię.
     py_compile.compile(str(p), doraise=True)
 except Exception:
     shutil.copy2(backup, p)
     raise
+# Sprawdzamy składnię. Jeśli się nie zgadza, przywracamy poprzedni plik.
 
 print("=== PRZEBUDOWA ZAKOŃCZONA ===")
 print("Panel warstw: ttk.Treeview")

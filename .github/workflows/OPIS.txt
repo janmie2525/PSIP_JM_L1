@@ -1,0 +1,4 @@
+start_services.yml — po wysłaniu zmian buduje i uruchamia kontenery, czeka na bazę, uruchamia run_pipeline.py i liczy pola według rozdzielczości H3. Obliczenie IOP jest osobnym krokiem poza tym zadaniem.
+stop_services.yml — ręcznie zatrzymuje wybrane środowisko. Dane zostają w wolumenie.
+destroy_services.yml — po wpisaniu USUN usuwa kontenery i wolumen bazy wybranego środowiska. Powoduje utratę zapisanych w nim danych.
+Każdy plik opisuje osobną czynność. Nie trzeba uruchamiać ich po kolei.
