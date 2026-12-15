@@ -1,0 +1,3 @@
+Każdy podfolder zawiera Dockerfile, czyli przepis na jeden obraz.
+postgis przygotowuje serwer bazy przestrzennej. python przygotowuje narzędzia do wczytania i przeliczenia danych.
+Pliki docker-compose w katalogu głównym łączą te usługi. Python w kontenerze łączy się z usługą postgis na porcie 5432. Program na Windows używa portu wystawionego przez Docker.

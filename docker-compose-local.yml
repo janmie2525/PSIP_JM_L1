@@ -1,28 +1,41 @@
 services:
   postgis:
+    # context wyznacza katalog dostępny dla COPY. dockerfile podaje ścieżkę przepisu względem tego katalogu.
     build:
       context: .
       dockerfile: docker/postgis/Dockerfile
+    # Budujemy serwer bazy z pliku w docker/postgis.
+    # Przy pierwszej inicjalizacji pustego wolumenu obraz tworzy użytkownika i bazę według zmiennych POSTGRES_*.
     environment:
       POSTGRES_USER: psip
       POSTGRES_PASSWORD: psip
       POSTGRES_DB: psip
+    # Port po lewej należy do komputera, po prawej do kontenera. Z Windows do tej konfiguracji łączymy się na 5444.
     ports:
       - "5444:5432"
+    # Na komputerze używamy portu 5444. W kontenerze PostgreSQL słucha na 5432.
+    # pgdata to wolumen zarządzany przez Docker. ./data to folder projektu, a :ro blokuje zapis przez kontener.
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./data:/data:ro
+    # Wolumen pgdata przechowuje bazę. Katalog danych udostępniamy tylko do odczytu.
 
   python:
     build:
       context: .
       dockerfile: docker/python/Dockerfile
+    # Drugi obraz przygotowuje Pythona i narzędzia przestrzenne.
+    # Biblioteki klienckie PostgreSQL odczytują PGPASSWORD przy połączeniu z bazą.
     environment:
       PGPASSWORD: psip
+    # Montowanie ./app pod /app udostępnia bieżące pliki z dysku zamiast kopii wbudowanej w obraz.
     volumes:
       - ./app:/app:ro
       - ./data:/data:ro
+    # tail -f czeka na nowe dane z /dev/null. Dzięki temu kontener pozostaje aktywny dla poleceń exec.
     command: ["tail", "-f", "/dev/null"]
+    # Kontener czeka na polecenia. Kod i dane czyta z katalogów projektu.
 
 volumes:
   pgdata:
+  # Rezerwujemy wolumen, żeby zachować dane po wymianie kontenera.

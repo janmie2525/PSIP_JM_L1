@@ -6,6 +6,7 @@ from psycopg2 import sql
 
 
 DB_CONFIG = {
+    # getenv() pobiera tekst ze środowiska lub wartość domyślną. int() zmienia tekst portu na liczbę.
     "host": os.getenv("PGHOST", "postgis"),
     "port": int(os.getenv("PGPORT", "5432")),
     "dbname": os.getenv("PGDATABASE", "psip"),
@@ -14,23 +15,30 @@ DB_CONFIG = {
 }
 
 TARGET_TABLE = "bdot_aggregation"
+# Ustalamy połączenie z bazą i nazwę tabeli, do której trafią wyniki dla każdego pola H3.
 
 
 def main():
+    # **DB_CONFIG rozpakowuje słownik do nazwanych argumentów connect(), np. host i dbname.
     conn = psycopg2.connect(**DB_CONFIG)
 
     try:
+        # with conn zatwierdzi transakcję po sukcesie lub ją wycofa po wyjątku. Samo połączenie zamykamy w finally.
         with conn:
+            # cursor() tworzy kursor. execute() zleca mu wykonanie jednej instrukcji SQL w bieżącej transakcji.
             with conn.cursor() as cur:
                 cur.execute("CREATE SCHEMA IF NOT EXISTS grid")
 
                 # Odtworzenie tabeli wynikowej na podstawie siatki H3.
+                # Identifier poprawnie cytuje nazwę tabeli. DROP TABLE IF EXISTS nie zgłosi błędu, gdy to pierwszy przebieg.
                 cur.execute(
                     sql.SQL("DROP TABLE IF EXISTS grid.{}").format(
                         sql.Identifier(TARGET_TABLE)
                     )
                 )
+                # Usuwamy poprzednią tabelę wyników przed jej ponownym utworzeniem.
 
+                # CREATE TABLE ... AS buduje tabelę z wyniku SELECT. Indeksy trzeba założyć osobno.
                 cur.execute(
                     sql.SQL("""
                         CREATE TABLE grid.{} AS
@@ -38,6 +46,7 @@ def main():
                         FROM grid.hexagons
                     """).format(sql.Identifier(TARGET_TABLE))
                 )
+                # Zaczynamy od kopii pól siatki. Za chwilę dodamy do nich dane z kolejnych warstw.
 
                 cur.execute(
                     sql.SQL("""
@@ -45,15 +54,19 @@ def main():
                         ADD PRIMARY KEY (h3_index, resolution)
                     """).format(sql.Identifier(TARGET_TABLE))
                 )
+                # Klucz główny pomaga rozpoznać każdy wiersz i zapobiega duplikatom.
 
+                # USING GIST wybiera indeks przestrzenny. Pozwala odrzucić odległe obiekty przed dokładnym testem przecięcia.
                 cur.execute(
                     sql.SQL("""
                         CREATE INDEX bdot_aggregation_geom_gix
                         ON grid.{} USING GIST (geom)
                     """).format(sql.Identifier(TARGET_TABLE))
                 )
+                # Indeks GiST przyspiesza szukanie obiektów według ich położenia.
 
                 # Pobranie warstw BDOT10k.
+                # geometry_columns zawiera metadane PostGIS. UPPER ujednolica pisownię typu przed porównaniem w Pythonie.
                 cur.execute("""
                     SELECT f_table_name, f_geometry_column, UPPER(type)
                     FROM geometry_columns
@@ -61,7 +74,9 @@ def main():
                     ORDER BY f_table_name
                 """)
 
+                # fetchall() pobiera pozostałe wiersze. Poniżej każdy wiersz rozpakowujemy na tabelę, kolumnę i typ geometrii.
                 layers = cur.fetchall()
+                # Z katalogu PostGIS pobieramy nazwy tabel, kolumn geometrii oraz rodzaje obiektów.
                 print(f"Liczba warstw BDOT10K: {len(layers)}")
 
                 if not layers:
@@ -73,6 +88,8 @@ def main():
 
                     if geom_type in ("POLYGON", "MULTIPOLYGON"):
                         metric_column = f"area_{table_name}_m2"
+                        # ST_Intersection wycina wspólną część pola i obiektu. ST_Area liczy jej powierzchnię, a SUM dodaje fragmenty.
+                        # COALESCE zastępuje NULL zerem w istniejącej grupie. Samo nie tworzy brakującego wiersza.
                         expression = sql.SQL("""
                             COALESCE(
                                 SUM(
@@ -86,9 +103,11 @@ def main():
 
                         description = "powierzchnia [m2]"
                         column_type = "DOUBLE PRECISION"
+                        # Dla obszarów sumujemy powierzchnie fragmentów leżących w polu H3, w metrach kwadratowych.
 
                     elif geom_type in ("LINESTRING", "MULTILINESTRING"):
                         metric_column = f"length_{table_name}_m"
+                        # ST_Length mierzy tylko odcinek po przecięciu z polem. Jednostką układu EPSG:2180 jest metr.
                         expression = sql.SQL("""
                             COALESCE(
                                 SUM(
@@ -102,13 +121,16 @@ def main():
 
                         description = "dlugosc [m]"
                         column_type = "DOUBLE PRECISION"
+                        # Dla linii sumujemy długości odcinków wewnątrz pola, w metrach.
 
                     elif geom_type in ("POINT", "MULTIPOINT"):
                         metric_column = f"count_{table_name}"
+                        # COUNT(*) liczy pasujące rekordy, a ::bigint oznacza 64-bitową liczbę całkowitą. Jeden rekord może być wielopunktem.
                         expression = sql.SQL("COUNT(*)::bigint")
 
                         description = "liczba punktow"
                         column_type = "BIGINT"
+                        # Dla warstwy punktowej liczymy pasujące rekordy.
 
                     else:
                         print(
@@ -116,8 +138,10 @@ def main():
                             f"typ {geom_type}"
                         )
                         continue
+                        # Pomijamy warstwę, której typu geometrii skrypt nie obsługuje.
 
                     # Dodanie kolumny z wynikiem.
+                    # ALTER TABLE zmienia strukturę tabeli. Nazwy cytujemy przez Identifier, a typ pochodzi z wybranej wyżej gałęzi kodu.
                     cur.execute(
                         sql.SQL("""
                             ALTER TABLE grid.{}
@@ -128,8 +152,11 @@ def main():
                             sql.SQL(column_type),
                         )
                     )
+                    # Każda warstwa dostaje własną kolumnę z powierzchnią, długością albo liczbą punktów.
 
                     # Obliczenie wartosci dla kazdego heksagonu.
+                    # ST_Intersects odpowiada tak lub nie, także dla dotknięcia granicy. ST_Intersection zwraca sam wspólny kształt.
+                    # GROUP BY zbiera pary obiekt–pole w grupy według identyfikatora i poziomu H3.
                     aggregate_query = sql.SQL("""
                         SELECT
                             h.h3_index,
@@ -146,7 +173,9 @@ def main():
                         sql.Identifier(geom_column),
                         sql.Identifier(geom_column),
                     )
+                    # ST_Intersects dobiera obiekty przecinające pole. GROUP BY daje osobny wynik dla każdego pola i rozdzielczości.
 
+                    # UPDATE ... FROM bierze miarę z podzapytania. Oba warunki WHERE wskazują właściwy wiersz tabeli wynikowej.
                     update_query = sql.SQL("""
                         UPDATE grid.{} AS a
                         SET {} = agg.metric
@@ -160,6 +189,7 @@ def main():
                     )
 
                     cur.execute(update_query)
+                    # Wpisujemy wynik do wiersza o pasującym indeksie H3 i rozdzielczości.
 
                     print(
                         f"OK: {table_name} -> "
@@ -168,6 +198,7 @@ def main():
                     )
 
                 # Aktualizacja statystyk tabeli.
+                # ANALYZE aktualizuje statystyki planisty PostgreSQL. Nie oblicza ponownie powierzchni.
                 cur.execute(
                     sql.SQL("ANALYZE grid.{}").format(
                         sql.Identifier(TARGET_TABLE)
@@ -185,6 +216,7 @@ def main():
                     f"Liczba heksagonow: {cur.fetchone()[0]}"
                 )
 
+                # COUNT(*) z GROUP BY zwraca osobny licznik dla każdego poziomu. ORDER BY porządkuje poziomy rosnąco.
                 cur.execute(sql.SQL("""
                     SELECT resolution, COUNT(*)
                     FROM grid.{}
@@ -196,13 +228,16 @@ def main():
                     print(
                         f"Rozdzielczosc {resolution}: {count}"
                     )
+                    # Wypisujemy liczbę pól osobno dla każdego poziomu siatki.
 
                 print("Agregacja zakonczona.")
                 print("Tabela wynikowa: grid.bdot_aggregation")
 
     finally:
         conn.close()
+        # Zwalniamy połączenie z bazą również po błędzie.
 
 
 if __name__ == "__main__":
     main()
+    # Uruchamiamy zbieranie danych BDOT10K dla siatki H3.

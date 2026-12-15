@@ -1,0 +1,3 @@
+Dockerfile wybiera gotowy obraz PostgreSQL 16 z PostGIS 3.5.
+PostgreSQL przechowuje rekordy, a PostGIS pozwala zapisywać kształty i np. obliczać powierzchnię przecięcia lasu z polem H3.
+Dane bazy trafiają do wolumenu skonfigurowanego w Compose. Dockerfile nie zawiera kopii tabel.

@@ -2,32 +2,43 @@
 name: Start Remote Database and Process BDOT10K
 
 on:
+  # push.branches ogranicza start zadania do wysłania zmian na jedną z trzech wymienionych gałęzi.
   push:
     branches:
       - env-test
       - env-qa
       - main
+# Wysłanie zmian na jedną z tych gałęzi uruchamia przetwarzanie.
 
 jobs:
   start-db:
+    # self-hosted wybiera własnego wykonawcę z dostępem do Dockera i PowerShella.
     runs-on: self-hosted
 
+    # github.ref_name zawiera krótką nazwę gałęzi. environment wybiera odpowiadający jej zestaw sekretów.
     environment:
       name: ${{ github.ref_name }}
 
+    # env przekazuje zmienne do kroków zadania. Wyrażenia secrets pobierają wartości podczas wykonania.
     env:
       POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
       POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
       POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
       POSTGRES_PORT: ${{ secrets.POSTGRES_PORT }}
       ENVIRONMENT: ${{ github.ref_name }}
+# Wybieramy ustawienia i sekrety przypisane do gałęzi.
 
     steps:
+      # actions/checkout@v4 pobiera wersję kodu z wywołującego zdarzenia. @v4 wskazuje wersję akcji.
       - name: Checkout
         uses: actions/checkout@v4
+      # Pobieramy kod na komputer wykonujący zadanie.
 
       - name: Build and start services
         shell: pwsh
+        # Znak | zachowuje podział poleceń na wiersze. W PowerShell znak odwrotnego apostrofu przedłuża polecenie.
+        # Compose -f wskazuje plik, -p nazwę projektu. up -d uruchamia usługi w tle, a --build buduje obrazy.
+        # --wait czeka na działanie usług i ich testy gotowości. --wait-timeout 180 wyznacza limit w sekundach.
         run: |
           $project = "remote-db-${{ github.ref_name }}"
 
@@ -41,9 +52,12 @@ jobs:
           }
 
           docker compose -f docker-compose-remote.yml -p $project ps
+      # Budujemy kontenery i czekamy do 180 sekund na ich gotowość.
 
       - name: Run complete processing pipeline
         shell: pwsh
+        # exec wykonuje polecenie w aktywnym kontenerze. -T wyłącza terminal interaktywny potrzebny tylko do pracy ręcznej.
+        # Pierwsze python to usługa, drugie to interpreter. $LASTEXITCODE -ne 0 wykrywa błąd procesu, a throw przerywa krok.
         run: |
           $project = "remote-db-${{ github.ref_name }}"
 
@@ -55,9 +69,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "Przetwarzanie danych zakonczylo sie bledem."
           }
+      # W kontenerze uruchamiamy import powiatu, siatkę H3, import BDOT10K i agregację.
 
       - name: Verify database results
         shell: pwsh
+        # psql przyjmuje użytkownika po -U, bazę po -d i pojedyncze polecenie po -c. $env: odczytuje zmienną środowiska.
+        # GROUP BY tworzy grupę dla każdego poziomu H3, COUNT(*) liczy jej rekordy, a ORDER BY porządkuje wydruk.
         run: |
           $project = "remote-db-${{ github.ref_name }}"
 
@@ -72,9 +89,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "Nie udalo sie zweryfikowac wynikow w bazie."
           }
+      # Zapytanie liczy pola dla każdego poziomu H3. Nie sprawdza jeszcze wartości IOP.
 
       - name: Show running containers and volumes
         shell: pwsh
+        # docker ps wypisuje działające kontenery wykonawcy. docker volume ls pokazuje dostępne wolumeny.
         run: |
           docker ps
 
@@ -83,3 +102,4 @@ jobs:
           }
 
           docker volume ls
+      # Na końcu pokazujemy kontenery i wolumeny w dzienniku zadania.
